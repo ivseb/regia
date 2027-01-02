@@ -111,6 +111,71 @@ test("il ciclo di accettazione si chiede dal ciclo e la referente di business lo
   await photo(page, "ciclo-firmato");
 });
 
+test("un ciclo senza progetto dice chi manca, poi chi firmerà, e si fa firmare", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const admin = await apiAs(playwright, baseURL!, "admin");
+  const ref = await memberId(admin.req, "Luca Neri");
+  const title = uniq("Ordini");
+  const app = await call(admin.req, "POST", "/api/v1/architecture/applications", {
+    name: title,
+    code: title.replace(/[^A-Za-z0-9]/g, "").slice(-12),
+  });
+  const caso = await call(admin.req, "POST", "/api/v1/testing/cases", {
+    space: "WEB",
+    title: uniq("Ordine con carta"),
+    steps: [{ action: "Paga con la carta", expected: "L'ordine è confermato" }],
+  });
+  const cy = await call(admin.req, "POST", "/api/v1/testing/cycles", {
+    name: uniq("UAT senza progetto"),
+    application: app.id,
+    version: "1.0.0",
+    kind: "acceptance",
+    exit_criteria: { requirements_covered: false },
+  });
+  await call(admin.req, "POST", `/api/v1/testing/cycles/${cy.id}/items`, { cases: [caso.key] });
+  const view = await call(admin.req, "GET", `/api/v1/testing/cycles/${cy.id}`);
+  const run = await call(admin.req, "POST", `/api/v1/testing/items/${view.items[0].id}/runs`);
+  await call(admin.req, "PUT", `/api/v1/testing/runs/${run.id}/steps/1`, { status: "passed" });
+  await call(admin.req, "POST", `/api/v1/testing/runs/${run.id}/finish`, {});
+
+  await login(page, "admin");
+  await page.goto(`/test/cycles/${cy.id}`);
+  const missing = page.getByTestId("accettazione-manca");
+  await expect(missing).toContainText("Persone e ruoli");
+  await expect(page.getByRole("button", { name: "Chiedi l'accettazione" })).toHaveCount(0);
+  await photo(page, "ciclo-senza-firmatario");
+  await missing.getByRole("link", { name: `Apri ${title}` }).click();
+  await expect(page).toHaveURL(/\/e\//);
+
+  await call(admin.req, "PUT", `/api/v1/elements/${app.key}/stakeholders/business_owner`, {
+    reason: "prova",
+    member_id: ref,
+  });
+  await page.goto(`/test/cycles/${cy.id}`);
+  await expect(page.getByTestId("accettazione-firmera")).toContainText("Firmerà Luca Neri");
+  await photo(page, "ciclo-senza-progetto");
+  await page.getByRole("button", { name: "Chiedi l'accettazione" }).click();
+  await expect(page.getByTestId("accettazione-esito")).toHaveText(/Chiesta/);
+
+  await login(page, "richiedente");
+  await page.goto("/portal");
+  await page
+    .getByTestId("portale-da-decidere")
+    .getByRole("listitem")
+    .filter({ hasText: title })
+    .getByRole("link", { name: /Apri e decidi/ })
+    .click();
+  const firma = page.getByTestId("portale-firma");
+  await expect(firma).toContainText(`per ${title} 1.0.0`);
+  await photo(page, "portale-firma-senza-progetto");
+  await firma.getByRole("button", { name: "Firma" }).click();
+  await page.getByTestId("firma-conferma").getByRole("button", { name: "Sì, firmo" }).click();
+  await expect(page.getByTestId("firma-registrata")).toBeVisible();
+});
+
 test("matrice di tracciabilità del progetto: scheda e CSV", async ({ page, playwright, baseURL }) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   const pj = await call(admin.req, "POST", "/api/v1/projects", { title: uniq("Progetto matrice"), template: "mixed" });

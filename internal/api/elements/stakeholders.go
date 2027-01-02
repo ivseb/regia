@@ -13,8 +13,10 @@ import (
 	"regia/internal/modules/change"
 	"regia/internal/modules/projects"
 	"regia/internal/modules/requirements"
+	"regia/internal/modules/testmgmt"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
+	"regia/internal/platform/modules"
 )
 
 func (s *Server) stakeholderRoutes(mux *http.ServeMux) {
@@ -194,6 +196,13 @@ func declaredRoleKeys(ctx context.Context, tx pgx.Tx, el *engine.Element) ([]str
 		required[projects.RoleProgramManager] = true
 	}
 	keys = addRoleKeys(keys, typeRoles[el.TypeKey]...)
+	if el.TypeKey == "application" {
+		signers, err := acceptanceSigners(ctx, tx)
+		if err != nil {
+			return nil, nil, err
+		}
+		keys = addRoleKeys(keys, signers...)
+	}
 	// I ruoli che il processo cita: passaggi, regole che assegnano un ruolo, iter di approvazione.
 	if t, err := engine.LoadType(ctx, tx, el.TypeKey); err == nil && t.Workflow != nil {
 		for _, tr := range t.Workflow.Transitions {
@@ -213,6 +222,16 @@ func declaredRoleKeys(ctx context.Context, tx pgx.Tx, el *engine.Element) ([]str
 	}
 	keys = addRoleKeys(keys, policyRoles...)
 	return keys, required, nil
+}
+
+// acceptanceSigners elenca i ruoli che firmano i test di accettazione, se l'organizzazione usa i test: per un rilascio
+// senza progetto la persona si indica sull'applicazione.
+func acceptanceSigners(ctx context.Context, tx pgx.Tx) ([]string, error) {
+	off, err := modules.Off(ctx, tx)
+	if err != nil || off[modules.Testing] {
+		return nil, err
+	}
+	return testmgmt.AcceptanceRoles(ctx, tx)
 }
 
 // buildRoleSlots compone una casella per ogni ruolo noto all'organizzazione, con i suoi titolari e ciò che l'attore può fare.

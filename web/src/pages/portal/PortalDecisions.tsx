@@ -127,7 +127,7 @@ export function ToDecideRequest({ refKey, project }: { refKey: string; project?:
   return (
     <>
       {items.map((i) =>
-        project && i.approval_subject === "test_acceptance" ? (
+        i.approval_subject === "test_acceptance" ? (
           <Link
             key={i.step_id}
             to="/portal/signature/$step"

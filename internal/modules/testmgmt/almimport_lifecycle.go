@@ -12,6 +12,7 @@ import (
 	"regia/internal/modules/testmgmt/internal/testsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/i18n"
 	"regia/internal/platform/sqlval"
 )
 
@@ -222,6 +223,13 @@ func (s *Service) RollbackImport(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	prefix := sourcePrefix(v.Integration, v.Domain, v.Project)
 	q := testsql.New(tx)
+	// Una firma è un documento: il ciclo su cui è stata messa non si cancella.
+	if accepted, err := q.ImportedSetsWithAcceptance(ctx, prefix); err != nil {
+		return nil, err
+	} else if accepted > 0 {
+		return nil, engine.InvalidParams("validation.testing.import_accepted", "import", i18n.P{"count": accepted},
+			"per %d cicli importati è già stata chiesta la firma del business: la migrazione non si annulla", accepted)
+	}
 	var removed rollbackRemoved
 	for _, st := range []struct {
 		dst *int64

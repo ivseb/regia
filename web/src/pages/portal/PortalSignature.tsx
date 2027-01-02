@@ -13,6 +13,7 @@ import { todoApi } from "../../api/todoApi";
 import { testingApi, type AcceptanceReview, type PageToSign, type StepDecided } from "../../api/testingApi";
 import { ExitLines, TraceTable } from "../test/Acceptance";
 import { OutcomeTag } from "../test/ui";
+import { deliveryOf } from "../test/context";
 
 export function PortalSignature({ step }: { step: string }) {
   const t = useT();
@@ -215,20 +216,19 @@ function AtSign({ r }: { r: AcceptanceReview }) {
 function AcceptanceBody({ r, decided }: { r: AcceptanceReview; decided: boolean }) {
   const t = useT();
   const l = useLabels();
+  // Senza progetto si dice che cosa si consegna: applicazione e versione, change.
+  const what = r.project.key
+    ? t("test.firma.ofProject", { project: `${r.project.key} ${r.project.title}` })
+    : t("test.firma.ofDelivery", { delivery: deliveryOf(r.cycle) });
+  const intro = decided
+    ? "test.firma.acceptanceIntroDecided"
+    : r.cycle.status === "closed"
+      ? "test.firma.acceptanceIntroClosed"
+      : "test.firma.acceptanceIntroOpen";
   return (
     <div className="flex flex-col gap-5">
       {/* il ciclo può essere ancora aperto: la frase dice lo stato vero. */}
-      <p className="m-0 max-w-3xl text-[15px]">
-        {decided
-          ? t("test.firma.acceptanceIntroDecided", {
-              cycle: r.cycle.name,
-              project: `${r.project.key} ${r.project.title}`,
-            })
-          : t(r.cycle.status === "closed" ? "test.firma.acceptanceIntroClosed" : "test.firma.acceptanceIntroOpen", {
-              cycle: r.cycle.name,
-              project: `${r.project.key} ${r.project.title}`,
-            })}
-      </p>
+      <p className="m-0 max-w-3xl text-[15px]">{t(intro, { cycle: r.cycle.name, what })}</p>
       <Riepilogo r={r} decided={decided} />
       {!!r.obligations?.length && (
         <section className="grid gap-2">

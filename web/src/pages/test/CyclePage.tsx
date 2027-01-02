@@ -14,6 +14,8 @@ import { CountsBar, KindTag, OutcomeTag, TestNav } from "./ui";
 import { CycleDialog, StartButton } from "./CyclesPage";
 import { AcceptancePlan } from "../programs/AcceptancePlan";
 import { AcceptanceBlock, kindName } from "./Acceptance";
+import { ImportedCycleDialog } from "./ImportedCycleDialog";
+import { missingLinks } from "./context";
 import { RegressionProposals } from "./RegressionProposals";
 import { Markdown } from "../../components/markdown";
 import { environmentName } from "../../components/environments";
@@ -33,6 +35,9 @@ export function CyclePage({ id }: { id: string }) {
     },
   });
   const d = c.data;
+  const signing = d?.acceptance_status === "requested" || d?.acceptance_status === "signed";
+  const canEdit = (d?.can.edit && d.status === "open") || (d?.can.classify && !signing);
+  const missing = d?.origin === "native" ? missingLinks(d) : [];
   const items = (d?.items ?? []).filter((it) => !filter || it.status === filter);
   return (
     <div>
@@ -55,6 +60,10 @@ export function CyclePage({ id }: { id: string }) {
                 </button>
               )}
             </>
+          ) : d?.can.classify && !signing ? (
+            <button type="button" className="btn" onClick={() => setEditing(true)}>
+              {t("test.imported.classify")}
+            </button>
           ) : undefined
         }
       />
@@ -65,24 +74,30 @@ export function CyclePage({ id }: { id: string }) {
         {d && (
           <>
             <CycleFacts d={d} />
-            {d.origin === "native" && (!d.kind || !d.project || !d.change_number) && (
+            {missing.length > 0 && (
               <div
                 className="flex max-w-3xl flex-col items-start gap-1 border-l-2 border-rule pl-3 text-[13px]"
                 data-testid="ciclo-contesto"
               >
                 <strong>
                   {t("testing.context.missing", {
-                    list: [
-                      !d.kind && t("test.kind.label"),
-                      !d.project && t("test.project.label"),
-                      !d.change_number && t("testing.cycle.change"),
-                    ]
-                      .filter(Boolean)
+                    list: missing
+                      .map((k) =>
+                        t(
+                          k === "kind"
+                            ? "test.kind.label"
+                            : k === "project"
+                              ? "test.project.label"
+                              : "testing.cycle.change",
+                        ),
+                      )
                       .join(" · "),
                   })}
                 </strong>
                 {!d.change_number && <span>{t("testing.context.standalone")}</span>}
-                {(!d.kind || !d.project) && <span>{t("testing.context.project")}</span>}
+                {(missing.includes("kind") || missing.includes("project")) && (
+                  <span>{t("testing.context.project")}</span>
+                )}
                 {d.can.edit && d.status === "open" && (
                   <button className="touch-44 text-accent underline" onClick={() => setEditing(true)}>
                     {t("testing.context.edit")}
@@ -182,13 +197,14 @@ export function CyclePage({ id }: { id: string }) {
             {d.kind === "acceptance" && d.origin === "native" && d.can.edit && d.project && (
               <AcceptancePlan cycle={d.id} />
             )}
-            <AcceptanceBlock d={d} />
+            <AcceptanceBlock d={d} onEdit={canEdit ? () => setEditing(true) : undefined} />
             {d.can.edit && d.status === "open" && <RegressionProposals cycle={d} />}
             <Defects d={d} />
           </>
         )}
       </div>
-      {editing && d && <CycleDialog cycle={d} onClose={() => setEditing(false)} />}
+      {editing && d && d.can.edit && <CycleDialog cycle={d} onClose={() => setEditing(false)} />}
+      {editing && d && d.can.classify && <ImportedCycleDialog cycle={d} onClose={() => setEditing(false)} />}
       {planning && d && <PlanDialog cycle={d} onClose={() => setPlanning(false)} />}
     </div>
   );

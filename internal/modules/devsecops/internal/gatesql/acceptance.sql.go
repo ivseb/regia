@@ -31,7 +31,7 @@ func (q *Queries) AcceptanceCaseCounts(ctx context.Context, testSetID string) (A
 const acceptanceCycle = `-- name: AcceptanceCycle :one
 select s.id, s.name, s.acceptance_status, m.display_name, s.acceptance_signed_at
 from test_sets s left join members m on m.tenant_id = s.tenant_id and m.id = s.acceptance_signed_by
-where s.origin = 'native' and s.cycle_kind = any($1::text[]) and s.application_element_id::text = $2::text
+where s.origin in ('native', 'import') and s.cycle_kind = any($1::text[]) and s.application_element_id::text = $2::text
   and lower(s.release) = lower($3::text)
   and (cardinality($4::text[]) = 0 or s.change_number = '' or s.change_number = any($4::text[]))
 order by (s.change_number = any($4::text[])) desc, s.first_seen_at desc, s.id desc limit 1

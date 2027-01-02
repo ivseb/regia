@@ -155,13 +155,24 @@ export default {
   "errors.validation.testing.exit_not_met": "Acceptance cannot be requested: {lines}",
   "errors.validation.testing.acceptance_locked":
     "Acceptance has already been requested or signed: the type and project of the cycle cannot change.",
-  "errors.validation.testing.acceptance_project": "To ask for acceptance the cycle must belong to a project.",
+  "errors.validation.testing.acceptance_context":
+    "To ask for the signature, say what is being delivered: the project, the change, or the application with its version.",
+  "errors.validation.testing.acceptance_signer":
+    "Nobody can sign yet: the application “{application}” has no “{role}”. Whoever manages it sets it under “People and roles”.",
+  "errors.validation.testing.acceptance_signer_nowhere":
+    "Nobody can sign yet: there is no “{role}”. Set the application of the cycle, or ask whoever runs the change to link it to its request.",
+  "errors.validation.testing.acceptance_self":
+    "You are the only person who can sign, and whoever asks cannot sign: have another test manager ask for the signature.",
+  "errors.validation.testing.acceptance_results":
+    "The imported cycle has no results yet: add them by running the import again from the source tool.",
+  "errors.validation.testing.import_accepted":
+    "The migration cannot be undone: the business signature has already been requested for some of its cycles ({count}).",
   "errors.validation.testing.acceptance_kind": "Acceptance is requested only for cycles of type acceptance.",
   "errors.validation.testing.acceptance_signed": "The cycle is already signed.",
   "errors.validation.testing.acceptance_empty": "The cycle has no planned case.",
   "errors.validation.testing.acceptance_off": "Approvals are not active in this organization.",
   "errors.validation.testing.acceptance_no_approvers":
-    "The project has no business contact who can sign: set one among the project roles.",
+    "Nobody can sign yet: “Who approves” names no one for test acceptance. Whoever administers the organization can fix it.",
 
   "errors.validation.testing.ai_nothing": "Choose at least one proposal to create or discard.",
   "errors.validation.testing.regression_application": "Set the cycle's application: it tells what has changed.",
@@ -179,7 +190,8 @@ export default {
   "errors.validation.testing.application": "The application does not exist.",
   "errors.validation.testing.automation_exists": "There is already a case with this identifier for the application.",
   "errors.validation.testing.version_conflict": "Someone changed the steps in the meantime: reload and try again.",
-  "errors.validation.testing.imported": "The cycle comes from ALM and is read-only.",
+  "errors.validation.testing.imported":
+    "The cycle is imported: name, dates and results stay those of the source tool. Here you only set its type and what is being delivered.",
   "errors.validation.testing.cover_target":
     "A case verifies a story, an epic, a bug or a requirement, not another case.",
   "errors.validation.testing.cycle_status": "Invalid cycle status.",

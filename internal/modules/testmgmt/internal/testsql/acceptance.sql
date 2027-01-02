@@ -7,6 +7,24 @@ select st.id::text from approval_steps st join approval_step_assignees x on x.st
 					where st.request_id::text = sqlc.arg(request_id)::text and st.decision = 'pending' and (x.member_id = sqlc.arg(member_id)::uuid or sqlc.arg(is_admin)::bool)
 					order by st.ordinal limit 1;
 
+-- name: AcceptanceSpots :many
+-- Dove cercare chi firma un ciclo senza progetto, da ciò che si consegna in su: il change, la richiesta da cui nasce,
+-- l'applicazione con la versione; senza applicazione, quella del change se è una sola.
+with s as (select change_number, release, application_element_id from test_sets where id = sqlc.arg(cycle_id)::uuid),
+c as (select c.element_id, c.request_element_id from changes c join s on s.change_number <> '' and (c.number = s.change_number or s.change_number = any(c.aliases))),
+concerned as (select distinct r.target_id from c join relations r on r.source_id = c.element_id
+	join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'change_concerns')
+select x.id::text as id, x.kind::text as kind from (
+	select element_id as id, 'change' as kind, 1 as ord from c
+	union all select request_element_id, 'request', 2 from c
+	union all select application_element_id, 'application', 3 from s where s.release <> '' or s.change_number <> ''
+	union all select target_id, 'application', 4 from concerned where (select application_element_id from s) is null and (select count(*) from concerned) = 1
+) x where x.id is not null order by x.ord, x.id;
+
+-- name: RoleHeldOn :one
+select exists(select from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
+	where ra.element_id = sqlc.arg(element_id)::uuid and r.key = any(sqlc.arg(roles)::text[]) and assignment_active(ra.valid_from, ra.expires_at));
+
 -- name: LockCycle :one
 select id::text from test_sets where id::text = $1 for update;
 
@@ -18,7 +36,9 @@ update test_sets set acceptance_status = 'requested', acceptance_request_id = sq
 				acceptance_signed_at = null, acceptance_note = '', updated_at = now() where id = sqlc.arg(id)::uuid;
 
 -- name: LockCycleOfRequest :one
-select id::text as id, name, project_element_id from test_sets where acceptance_request_id::text = sqlc.arg(request_id)::text for update;
+-- L'elemento della richiesta è il progetto, oppure quello su cui si firma senza progetto.
+select s.id::text as id, s.name, coalesce(s.project_element_id::text, (select r.element_id::text from approval_requests r where r.id = s.acceptance_request_id), '')::text as anchor_id
+	from test_sets s where s.acceptance_request_id::text = sqlc.arg(request_id)::text for update of s;
 
 -- name: CycleHasSnapshot :one
 select (acceptance_snapshot is not null)::bool from test_sets where id = $1;
@@ -32,7 +52,9 @@ update test_sets set acceptance_status = sqlc.arg(status)::text, acceptance_sign
 				acceptance_note = left(sqlc.arg(note)::text, 4000), updated_at = now() where id = sqlc.arg(id)::uuid;
 
 -- name: LockCycleForDecay :one
-select acceptance_status, name, acceptance_request_id, project_element_id from test_sets where id::text = $1 for update;
+select s.acceptance_status, s.name, s.acceptance_request_id,
+	coalesce(s.project_element_id::text, (select r.element_id::text from approval_requests r where r.id = s.acceptance_request_id), '')::text as anchor_id
+	from test_sets s where s.id::text = $1 for update of s;
 
 -- name: CancelApprovalRequest :exec
 update approval_requests set status = 'cancelled', closed_at = now() where id::text = $1 and status = 'pending';

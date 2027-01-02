@@ -247,8 +247,11 @@ export type AcceptanceView = {
   note: string;
   request_id: string | null;
   can_request: boolean;
-  /** Perché non si può chiedere: imported, kind, project, requested, signed, empty, permission. */
+  /** Perché non si può chiedere: kind, requested, signed, empty, results, permission, context, policy, signer, self. */
   why?: string;
+  /** Ciclo senza progetto: chi firmerà e dove è indicato, oppure il ruolo che manca e l'applicazione su cui indicarlo. */
+  signer?: { names: string[]; kind: "change" | "request" | "application"; on: Ref };
+  missing?: { role: string; application?: Ref };
   step_id?: string;
 };
 export type CycleItem = {
@@ -285,7 +288,8 @@ export type CycleView = CycleBrief & {
   description: string;
   items: CycleItem[];
   defects: DefectBrief[];
-  can: { edit: boolean; execute: boolean };
+  /** classify: di un ciclo importato si indicano tipo, criteri e consegna; il resto viene dallo strumento di origine. */
+  can: { edit: boolean; execute: boolean; classify?: boolean };
   /** Chi concede i ruoli dei test (amministratori), per chi non può eseguire o modificare il ciclo. */
   access_from?: string[];
   exit?: ExitResult;

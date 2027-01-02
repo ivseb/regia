@@ -17,7 +17,8 @@ export default {
   "test.project.search": "Search for a project",
   "test.project.suggested": "Suggested: {title}",
   "test.project.useSuggested": "Use this project",
-  "test.project.hint": "Needed to ask for acceptance and for the project's traceability matrix.",
+  "test.project.hint":
+    "Needed for the traceability matrix. Without a project, acceptance is requested with the change, or with application and version.",
 
   "test.exit.title": "Exit criteria",
   "test.exit.intro": "When the cycle can be called finished. To ask for acceptance all of them must be met.",
@@ -58,11 +59,33 @@ export default {
   "test.acc.requested": "Acceptance has been requested.",
   "test.acc.sign": "Open and sign",
   "test.acc.why.kind": "Acceptance is requested only for cycles of type acceptance.",
-  "test.acc.why.project": "Choose the project of the cycle: the signature request is anchored to the project.",
-  "test.acc.why.permission": "Only test managers or the project manager can ask for acceptance.",
+  "test.acc.why.permission":
+    "Acceptance can be requested by test managers, or by whoever is responsible for the project, the change or the application.",
   "test.acc.why.empty": "The cycle has no planned case yet.",
   "test.acc.why.requested": "The request is already waiting for a decision.",
   "test.acc.why.signed": "The cycle is already signed. A new result makes the signature lapse.",
+  "test.acc.why.results":
+    "The imported cycle has no results yet: add them by running the import again from the source tool.",
+  "test.acc.why.context":
+    "To ask for the signature, say what is being delivered: the project, the change, or the application with its version.",
+  "test.acc.why.policy":
+    "Nobody can sign yet: “Who approves” names no one for test acceptance. Whoever administers the organization can fix it.",
+  "test.acc.why.signer":
+    "Nobody can sign yet: the application has no “{role}”. Whoever manages the application sets it under “People and roles”.",
+  "test.acc.why.signerNowhere":
+    "Nobody can sign yet: there is no “{role}”. Set the application of the cycle, or ask whoever runs the change to link it to its request.",
+  "test.acc.why.self":
+    "You are the only person who can sign, and whoever asks cannot sign: have another test manager ask for the signature.",
+  "test.acc.openApplication": "Open {title}",
+  "test.acc.signer.application": "{who} will sign, as set on the application",
+  "test.acc.signer.change": "{who} will sign, as set on the change",
+  "test.acc.signer.request": "{who} will sign, as set on the request",
+  "test.acc.gateScope":
+    "The release gate recognizes the signature only if the cycle has an application and a version. Set them first: after the request they cannot change.",
+  "test.imported.classify": "Set type and delivery",
+  "test.imported.title": "Type and delivery of the imported cycle",
+  "test.imported.hint":
+    "Name, dates and results stay those of the source tool. What you set here stays even if you run the import again.",
   "test.acc.rejectedHint": "Fix the cycle and ask for acceptance again.",
   "test.acc.lapseHint": "If a result of the cycle changes after signing, the signature lapses.",
 
@@ -72,9 +95,11 @@ export default {
   "test.firma.loading": "Loading what you have to sign…",
   "test.firma.acceptance": "Acceptance of a test cycle",
   "test.firma.acceptanceIntroClosed":
-    "The team asks you to accept the acceptance test “{cycle}” of project {project}: testing is finished. If the result is fine for you, sign.",
+    "The team asks you to accept the acceptance test “{cycle}” {what}: testing is finished. If the result is fine for you, sign.",
   "test.firma.acceptanceIntroOpen":
-    "The team asks you to accept the acceptance test “{cycle}” of project {project}. Testing is still open: what you see is today's result.",
+    "The team asks you to accept the acceptance test “{cycle}” {what}. Testing is still open: what you see is today's result.",
+  "test.firma.ofProject": "of project {project}",
+  "test.firma.ofDelivery": "for {delivery}",
   "test.firma.sum.title": "Before signing, look at these points:",
   "test.firma.sum.allGood": {
     one: "The only test passed and there are no open defects.",
@@ -92,7 +117,7 @@ export default {
   "test.firma.changed":
     "The cycle data has changed since then (for example a case run again). To decide on the current data, reject with a reason and ask for a new request.",
   "test.firma.ifSignAcc":
-    "You accept the test: the project can move on towards the release. The team receives your signature.",
+    "You accept the test: the work can move on towards the release. The team receives your signature.",
   "test.firma.ifSignDoc":
     "You approve this version of the document: it becomes the one that counts. The author receives your signature.",
   "test.firma.ifReject":
@@ -108,7 +133,7 @@ export default {
   "test.firma.decided.rejected": "Rejected by {by} on {when}.",
   "test.firma.decided.signedMine": "You signed on {when}.",
   "test.firma.decided.rejectedMine": "You rejected on {when}.",
-  "test.firma.acceptanceIntroDecided": "Acceptance test “{cycle}” of project {project}.",
+  "test.firma.acceptanceIntroDecided": "Acceptance test “{cycle}” {what}.",
   "test.firma.documentIntroDecided": "Version {version} of “{title}”.",
   "test.firma.atSign.summary":
     "When it was signed ({when}): {met} of {total} criteria met, {passed} of {cases} cases passed, open defects: {defects}.",

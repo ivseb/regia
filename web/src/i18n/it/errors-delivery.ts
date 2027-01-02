@@ -165,14 +165,24 @@ export default {
   "errors.validation.testing.exit_not_met": "Non si può chiedere l'accettazione: {lines}",
   "errors.validation.testing.acceptance_locked":
     "L'accettazione è già stata chiesta o firmata: il tipo e il progetto del ciclo non si cambiano.",
-  "errors.validation.testing.acceptance_project":
-    "Per chiedere l'accettazione il ciclo deve appartenere a un progetto.",
+  "errors.validation.testing.acceptance_context":
+    "Per chiedere la firma indica che cosa si consegna: il progetto, il change, oppure l'applicazione con la versione.",
+  "errors.validation.testing.acceptance_signer":
+    "Nessuno può ancora firmare: sull'applicazione «{application}» manca «{role}». Lo indica chi la gestisce, in «Persone e ruoli».",
+  "errors.validation.testing.acceptance_signer_nowhere":
+    "Nessuno può ancora firmare: manca «{role}». Indica l'applicazione del ciclo, oppure chiedi a chi conduce il change di collegarlo alla sua richiesta.",
+  "errors.validation.testing.acceptance_self":
+    "L'unica persona che può firmare sei tu, e chi chiede non firma: falla chiedere a un'altra persona che gestisce i test.",
+  "errors.validation.testing.acceptance_results":
+    "Il ciclo importato non ha ancora esiti: si aggiungono ripetendo l'importazione dallo strumento di origine.",
+  "errors.validation.testing.import_accepted":
+    "La migrazione non si annulla: per alcuni dei suoi cicli è già stata chiesta la firma del business ({count}).",
   "errors.validation.testing.acceptance_kind": "L'accettazione si chiede solo per i cicli di tipo accettazione.",
   "errors.validation.testing.acceptance_signed": "Il ciclo è già firmato.",
   "errors.validation.testing.acceptance_empty": "Il ciclo non ha nessun caso pianificato.",
   "errors.validation.testing.acceptance_off": "Le approvazioni non sono attive in questa organizzazione.",
   "errors.validation.testing.acceptance_no_approvers":
-    "Nel progetto non c'è nessun referente di business che possa firmare: indicalo tra i ruoli del progetto.",
+    "Nessuno può ancora firmare: «Chi approva» non indica una persona per l'accettazione dei test. Lo sistema chi amministra l'organizzazione.",
 
   // Errori della gestione dei test (docs/development/test-management.md).
   "errors.validation.testing.ai_nothing": "Scegli almeno una proposta da creare o da scartare.",
@@ -193,7 +203,8 @@ export default {
   "errors.validation.testing.application": "Applicazione inesistente.",
   "errors.validation.testing.automation_exists": "C'è già un caso con questo identificativo per l'applicazione.",
   "errors.validation.testing.version_conflict": "Qualcuno ha cambiato i passi nel frattempo: ricarica e riprova.",
-  "errors.validation.testing.imported": "Il ciclo viene da ALM e si legge soltanto.",
+  "errors.validation.testing.imported":
+    "Il ciclo è importato: nome, date ed esiti restano quelli dello strumento di origine. Qui si indicano solo il tipo e che cosa si consegna.",
   "errors.validation.testing.cover_target":
     "Un caso verifica una story, un'epic, un bug o un requisito, non un altro caso.",
   "errors.validation.testing.cycle_status": "Stato del ciclo non valido.",

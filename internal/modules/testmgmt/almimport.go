@@ -335,7 +335,12 @@ type job struct {
 }
 
 type caseRow struct{ id, key, title string }
-type setRow struct{ id, change string }
+
+// setRow è un ciclo letto: accepted dice che la sua accettazione è chiesta o firmata, quindi un esito diverso la fa decadere.
+type setRow struct {
+	id, change string
+	accepted   bool
+}
 
 const batchSize = 200
 

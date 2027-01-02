@@ -304,6 +304,28 @@
         ],
         "type": "object"
       },
+      "AcceptanceSigner": {
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "on": {
+            "$ref": "#/components/schemas/Ref"
+          }
+        },
+        "required": [
+          "kind",
+          "names",
+          "on"
+        ],
+        "type": "object"
+      },
       "AcceptanceTarget": {
         "properties": {
           "cycle": {
@@ -336,6 +358,16 @@
           "can_request": {
             "type": "boolean"
           },
+          "missing": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MissingSigner"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "note": {
             "type": "string"
           },
@@ -355,6 +387,16 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "signer": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AcceptanceSigner"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "status": {
@@ -1599,6 +1641,9 @@
           },
           "can": {
             "properties": {
+              "classify": {
+                "type": "boolean"
+              },
               "edit": {
                 "type": "boolean"
               },
@@ -1607,6 +1652,7 @@
               }
             },
             "required": [
+              "classify",
               "edit",
               "execute"
             ],
@@ -2310,6 +2356,27 @@
           "rows",
           "summary",
           "truncated"
+        ],
+        "type": "object"
+      },
+      "MissingSigner": {
+        "properties": {
+          "application": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "role": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "role"
         ],
         "type": "object"
       },

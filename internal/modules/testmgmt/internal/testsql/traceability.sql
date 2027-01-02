@@ -59,7 +59,7 @@ with latest as (
          max(coalesce(last_run_at,updated_at)) over(partition by tenant_id,test_case_id,test_set_id) as max_activity
         from test_set_items where test_case_id=any(sqlc.arg(case_ids)::uuid[]) and status<>'na'
        ) i join test_sets s on s.tenant_id=i.tenant_id and s.id=i.test_set_id
-       where s.origin='native' and s.cycle_kind is not null and (s.project_element_id=sqlc.arg(project_id)::uuid or s.project_element_id is null)
+       where s.origin in ('native','import') and s.cycle_kind is not null and (s.project_element_id=sqlc.arg(project_id)::uuid or s.project_element_id is null)
       )
       select test_case_id::text as test_case_id, cycle_kind::text as cycle_kind, (case
        when bool_or(status='failed') then 'failed'

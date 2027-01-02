@@ -15,13 +15,16 @@ import (
 
 // Un ciclo è un test set di origine «native» delle tabelle generiche (0120, 0126): ha
 // applicazione, versione (colonna release), ambiente e numero di change, come i test set letti
-// da ALM. I test set di origine «import» (migrazione da ALM) si vedono come cicli chiusi.
+// da ALM. I test set di origine «import» (migrazione da ALM) si vedono come cicli chiusi: gli esiti restano quelli di
+// origine, ma si può dire di che tipo sono e che cosa si consegna, per farli firmare dal business.
 
 // Stati del ciclo.
 const (
 	CycleOpen   = "open"
 	CycleClosed = "closed"
 	maxItems    = 2000
+
+	originImport = "import"
 )
 
 // Counts sono i casi pianificati del ciclo per stato attuale.
@@ -78,7 +81,7 @@ func briefOf(r testsql.ListCyclesRow) CycleBrief {
 	if r.AppID != nil {
 		c.Application = &Ref{ID: *r.AppID, Key: sqlval.Deref(r.AppKey), Title: sqlval.Deref(r.AppTitle)}
 	}
-	if c.Origin == "import" {
+	if c.Origin == originImport {
 		c.Status = CycleClosed
 	}
 	return c
@@ -153,6 +156,8 @@ type CycleView struct {
 	Can         struct {
 		Edit    bool `json:"edit"`
 		Execute bool `json:"execute"`
+		// Classify: di un ciclo importato si possono indicare tipo, criteri e consegna (il resto viene dallo strumento).
+		Classify bool `json:"classify"`
 	} `json:"can"`
 	// AccessFrom: chi concede i ruoli dei test (gli amministratori, come per il riquadro di sola
 	// lettura degli sprint), per chi apre il ciclo senza poterlo eseguire o modificare. Vuoto altrimenti.
@@ -160,7 +165,7 @@ type CycleView struct {
 	// ChangeKnown: esiste un change con quel numero (o alias). Un refuso stacca i test dalla
 	// certificazione e dal gate: l'interfaccia lo avvisa. Assente senza numero.
 	ChangeKnown *bool `json:"change_known,omitempty"`
-	// Exit: criteri di uscita con l'esito riga per riga (solo cicli nativi). ExitCriteria: quelli del ciclo (nulli = predefiniti del tipo).
+	// Exit: criteri di uscita con l'esito riga per riga (cicli nativi e importati con un tipo). ExitCriteria: quelli del ciclo (nulli = predefiniti del tipo).
 	Exit         *ExitResult     `json:"exit,omitempty"`
 	ExitCriteria *ExitCriteria   `json:"exit_criteria,omitempty"`
 	Acceptance   *AcceptanceView `json:"acceptance,omitempty"`
@@ -220,12 +225,13 @@ func (s *Service) Cycle(ctx context.Context, tx pgx.Tx, actor engine.Actor, id s
 		v.Defects = append(v.Defects, DefectBrief{ID: d.ID, Key: d.Key, Summary: d.Summary, Status: d.Status, Open: d.Open, Severity: d.Severity, URL: d.Url, Element: d.ElementKey})
 	}
 	native := v.Origin == "native"
-	if native {
+	if native || v.Kind != nil {
 		if err := s.fillAcceptance(ctx, tx, actor, v); err != nil {
 			return nil, err
 		}
 	}
 	v.Can.Edit = native && actor.Has(PermWrite)
+	v.Can.Classify = !native && actor.Has(PermWrite)
 	v.Can.Execute = native && v.Status == CycleOpen && actor.Has(PermExecute)
 	v.AccessFrom = []string{}
 	if native && (!actor.Has(PermWrite) || !actor.Has(PermExecute)) {
@@ -365,7 +371,13 @@ func (s *Service) CreateCycle(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	return s.Cycle(ctx, tx, actor, id)
 }
 
-// UpdateCycle modifica un ciclo nativo; «status» lo apre o lo chiude.
+// fromTool dice se la modifica tocca ciò che in un ciclo importato viene dallo strumento di origine.
+func (in CycleInput) fromTool() bool {
+	return in.Name != nil || in.Environment != nil || in.StartsOn != nil || in.EndsOn != nil || in.Description != nil || in.Status != nil
+}
+
+// UpdateCycle modifica un ciclo; «status» lo apre o lo chiude. Di un ciclo importato si cambiano solo tipo, criteri di
+// uscita e consegna (progetto, applicazione, versione, change).
 func (s *Service) UpdateCycle(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in CycleInput) (*CycleView, error) {
 	if !actor.Has(PermWrite) {
 		return nil, engine.ErrForbidden
@@ -374,8 +386,8 @@ func (s *Service) UpdateCycle(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
-	if v.Origin != "native" {
-		return nil, engine.InvalidCode("validation.testing.imported", "cycle", "il ciclo viene da ALM e si legge soltanto")
+	if v.Origin == originImport && in.fromTool() {
+		return nil, engine.InvalidCode("validation.testing.imported", "cycle", "il ciclo è importato: nome, date ed esiti restano quelli dello strumento di origine")
 	}
 	// Il perimetro di una firma resta immutabile anche durante l'approvazione.
 	q := testsql.New(tx)

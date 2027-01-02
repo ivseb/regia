@@ -43,12 +43,14 @@ insert into test_case_versions (tenant_id, case_id, version, preconditions, step
 			values (app_tenant(), sqlc.arg(case_id)::uuid, sqlc.arg(version)::int, '', sqlc.arg(steps)::jsonb, sqlc.narg(created_by)::uuid) on conflict (tenant_id, case_id, version) do update set steps = excluded.steps;
 
 -- name: UpsertImportedSet :one
+-- Un ciclo a cui si è dato un tipo ha la consegna indicata in Regia: change e applicazione non si riscrivono.
 insert into test_sets (tenant_id, id, origin, source_key, external_id, project, name, folder, status, change_number,
 				application_element_id, url, source_updated_at)
 			values (app_tenant(), gen_random_uuid(), 'import', sqlc.arg(source_key)::text, sqlc.arg(external_id)::text, sqlc.arg(project)::text, sqlc.arg(name)::text, left(sqlc.arg(folder)::text, 500), 'closed', sqlc.arg(change_number)::text, sqlc.narg(application_id)::uuid, sqlc.arg(url)::text, now())
-			on conflict (tenant_id, origin, source_key) do update set name = excluded.name, folder = excluded.folder, change_number = excluded.change_number,
-				application_element_id = coalesce(excluded.application_element_id, test_sets.application_element_id), updated_at = now()
-			returning id::text;
+			on conflict (tenant_id, origin, source_key) do update set name = excluded.name, folder = excluded.folder,
+				change_number = case when test_sets.cycle_kind is null then excluded.change_number else test_sets.change_number end,
+				application_element_id = case when test_sets.cycle_kind is null then coalesce(excluded.application_element_id, test_sets.application_element_id) else test_sets.application_element_id end, updated_at = now()
+			returning id::text as id, (acceptance_status in ('requested', 'signed'))::bool as accepted;
 
 -- name: UpsertImportedItem :one
 insert into test_set_items (tenant_id, id, test_set_id, source_key, test_case_id, test_key, test_name, status, raw_status, last_run_at, position)
@@ -58,7 +60,7 @@ insert into test_set_items (tenant_id, id, test_set_id, source_key, test_case_id
 			returning id::text;
 
 -- name: SetSetCycle :exec
-update test_sets set cycle = left(sqlc.arg(cycle)::text, 200), release = left(sqlc.arg(release)::text, 200) where id = sqlc.arg(id)::uuid;
+update test_sets set cycle = left(sqlc.arg(cycle)::text, 200), release = case when cycle_kind is null then left(sqlc.arg(release)::text, 200) else release end where id = sqlc.arg(id)::uuid;
 
 -- name: UpsertImportedRun :exec
 insert into test_runs (tenant_id, id, origin, source_key, test_set_id, item_id, test_case_id, test_key, name, status, raw_status,

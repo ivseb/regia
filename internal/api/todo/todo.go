@@ -19,6 +19,7 @@ import (
 	"regia/internal/modules/governance"
 	"regia/internal/modules/portfolio"
 	"regia/internal/modules/reviews"
+	"regia/internal/modules/testmgmt"
 	"regia/internal/modules/todo"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
@@ -483,6 +484,10 @@ func newTodoDecision(it approval.InboxItem, m todo.DecisionMeta, gp *todo.Decisi
 		if json.Unmarshal(m.Rules, &pol) == nil {
 			d.ToApprove, d.ToReject, d.ToDefer = pol.Outcomes.Approve, pol.Outcomes.Reject, pol.Outcomes.Defer
 		}
+	}
+	// La firma dei test si può aprire su una richiesta, ma non decide se finanziarla: niente valutazioni né graduatoria.
+	if m.Subject == testmgmt.SubjectAcceptance {
+		return d
 	}
 	if gp != nil {
 		d.ReviewsOpen, d.ReviewsMandatoryOpen, d.RequirementsToAccept = gp.Open, gp.Mandatory, gp.Requirements

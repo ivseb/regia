@@ -85,6 +85,35 @@ func (q *Queries) ImportedCounts(ctx context.Context, prefix string) (ImportedCo
 	return i, err
 }
 
+const importedItemUnchanged = `-- name: ImportedItemUnchanged :one
+select exists(select from test_set_items where test_set_id = $1::uuid and source_key = $2::text and status = $3::text)
+`
+
+type ImportedItemUnchangedParams struct {
+	TestSetID string
+	SourceKey string
+	Status    string
+}
+
+func (q *Queries) ImportedItemUnchanged(ctx context.Context, arg ImportedItemUnchangedParams) (bool, error) {
+	row := q.db.QueryRow(ctx, importedItemUnchanged, arg.TestSetID, arg.SourceKey, arg.Status)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const importedSetsWithAcceptance = `-- name: ImportedSetsWithAcceptance :one
+select count(*) from test_sets s where s.origin = 'import' and s.source_key like $1::text || '%'
+  and exists(select from acceptance_records r where r.cycle_id = s.id)
+`
+
+func (q *Queries) ImportedSetsWithAcceptance(ctx context.Context, prefix string) (int64, error) {
+	row := q.db.QueryRow(ctx, importedSetsWithAcceptance, prefix)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const insertImport = `-- name: InsertImport :one
 insert into alm_imports (tenant_id, integration_id, domain, project, space_id, application_id, options, created_by)
 		values (app_tenant(), $1::uuid, $2::text, $3::text, $4::uuid, $5::uuid, $6::jsonb, $7::uuid) returning id::text

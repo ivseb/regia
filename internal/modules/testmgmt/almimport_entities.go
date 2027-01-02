@@ -259,13 +259,13 @@ func (j *job) importSets(ctx context.Context) error {
 		if name == "" {
 			name = "ALM " + e["id"]
 		}
-		id, err := testsql.New(tx).UpsertImportedSet(ctx, testsql.UpsertImportedSetParams{SourceKey: j.key("test-sets", e["id"]), ExternalID: e["id"],
+		set, err := testsql.New(tx).UpsertImportedSet(ctx, testsql.UpsertImportedSetParams{SourceKey: j.key("test-sets", e["id"]), ExternalID: e["id"],
 			Project: j.dom + "/" + j.proj, Name: name, Folder: path(e["parent-id"]), ChangeNumber: change, ApplicationID: j.app,
 			Url: j.link("TestLabModule-000000004243046514", "test-set", e["id"])})
 		if err != nil {
 			return err
 		}
-		j.sets[e["id"]] = setRow{id: id, change: change}
+		j.sets[e["id"]] = setRow{id: set.ID, change: change, accepted: set.Accepted}
 		j.counts["sets"]++
 		return nil
 	})
@@ -301,6 +301,11 @@ func (j *job) importItems(ctx context.Context) error {
 			last = j.cl.ParseTime(strings.TrimSpace(e["exec-date"] + " " + e["exec-time"]))
 		}
 		q := testsql.New(tx)
+		if set.accepted {
+			if err := j.decayImported(ctx, tx, e, set.id, testKey); err != nil {
+				return err
+			}
+		}
 		id, err := q.UpsertImportedItem(ctx, testsql.UpsertImportedItemParams{TestSetID: set.id, SourceKey: j.key("test-instances", e["id"]), TestCaseID: caseID,
 			TestKey: testKey, TestName: testName, Status: alm.NormStatus(e["status"]), RawStatus: e["status"], LastRunAt: last, Position: int32(atoi(e["id"]))})
 		if err != nil {
@@ -317,6 +322,16 @@ func (j *job) importItems(ctx context.Context) error {
 		}
 		return nil
 	})
+}
+
+// decayImported fa decadere la firma del ciclo se il caso arriva con un esito diverso da quello firmato, o è nuovo.
+func (j *job) decayImported(ctx context.Context, tx pgx.Tx, e almapi.Entity, setID, caseKey string) error {
+	same, err := testsql.New(tx).ImportedItemUnchanged(ctx, testsql.ImportedItemUnchangedParams{TestSetID: setID,
+		SourceKey: j.key("test-instances", e["id"]), Status: alm.NormStatus(e["status"])})
+	if err != nil || same {
+		return err
+	}
+	return j.s.decayAcceptance(ctx, tx, j.actor, setID, caseKey)
 }
 
 // ---- Esecuzioni ----------------------------------------------------------------------------

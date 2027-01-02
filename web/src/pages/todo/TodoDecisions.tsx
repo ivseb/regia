@@ -29,13 +29,16 @@ export function Decisions({ items, onDone }: { items: TodoDecision[]; onDone: (m
 }
 
 /**
- * Dove si legge (e si decide) ciò che si approva: la scheda dell'elemento o, per un trasferimento tra due aree, il budget.
+ * Dove si legge (e si decide) ciò che si approva: la scheda dell'elemento o, per un trasferimento tra due aree, il
+ * budget. I test si leggono nel loro riepilogo: la pagina di un'applicazione o di una richiesta non mostra il ciclo.
  * Una campagna si legge tutta qui: chi la decide può non avere la sua pagina.
  */
-const decisionLink = (d: Pick<TodoDecision, "element_key">) =>
-  d.element_key
-    ? ({ to: "/e/$key", params: { key: d.element_key }, search: { tab: "approvals" } } as const)
-    : ({ to: "/budget" } as const);
+const decisionLink = (d: Pick<TodoDecision, "element_key" | "approval_subject" | "step_id">) =>
+  d.approval_subject === "test_acceptance"
+    ? ({ to: "/portal/signature/$step", params: { step: d.step_id } } as const)
+    : d.element_key
+      ? ({ to: "/e/$key", params: { key: d.element_key }, search: { tab: "approvals" } } as const)
+      : ({ to: "/budget" } as const);
 
 function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => void }) {
   const t = useT();

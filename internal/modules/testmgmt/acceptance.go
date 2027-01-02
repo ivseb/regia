@@ -19,8 +19,9 @@ import (
 // Accettazione firmata dal business (migrazione 0331, docs/test-management.md).
 //
 // Un ciclo di tipo «accettazione» si fa firmare da chi la politica «@test_acceptance» indica (di partenza:
-// il responsabile di business del progetto). La richiesta si ancora al progetto del ciclo e si apre solo
-// con i criteri di uscita soddisfatti. Se dopo la firma cambia un esito del ciclo, la firma decade.
+// il responsabile di business). La richiesta si ancora al progetto del ciclo o, senza progetto, al change, alla
+// richiesta o all'applicazione (acceptance_signer.go) e si apre solo con i criteri di uscita soddisfatti. Vale
+// anche per i cicli importati con i loro esiti. Se dopo la firma cambia un esito del ciclo, la firma decade.
 
 // Stati dell'accettazione.
 const (
@@ -46,12 +47,12 @@ func (s *Service) SetApprovals(ap *approval.Service) {
 	}
 }
 
-// defaultAcceptancePolicy: firma il responsabile di business del progetto.
+// defaultAcceptancePolicy: firma il responsabile di business.
 func defaultAcceptancePolicy() approval.Policy {
 	return approval.Policy{Rules: []approval.Rule{{Steps: []approval.Step{{Approvers: []approval.Approver{{Role: acceptanceRole}}}}}}}
 }
 
-// cycleRefPayload identifica il ciclo nelle attività del progetto.
+// cycleRefPayload identifica il ciclo nelle attività dell'elemento su cui si firma.
 type cycleRefPayload struct {
 	Cycle   string `json:"cycle"`
 	CycleID string `json:"cycle_id"`
@@ -64,9 +65,13 @@ type AcceptanceView struct {
 	SignedAt  *string `json:"signed_at"`
 	Note      string  `json:"note"`
 	RequestID *string `json:"request_id"`
-	// CanRequest: l'attore può chiedere ora l'accettazione. Why dice perché non (project, kind, status, criteria, permission).
+	// CanRequest: l'attore può chiedere ora l'accettazione. Why dice perché no: kind, requested, signed, empty, results
+	// (ciclo importato senza esiti), permission, context, policy, signer, self (acceptance_signer.go).
 	CanRequest bool   `json:"can_request"`
 	Why        string `json:"why,omitempty"`
+	// Signer e Missing: per un ciclo senza progetto, chi firmerà e su che cosa è indicato, oppure chi manca.
+	Signer  *AcceptanceSigner `json:"signer,omitempty"`
+	Missing *MissingSigner    `json:"missing,omitempty"`
 	// StepID: il passo da firmare, se l'attore può deciderlo (per il pulsante «Firma» nel ciclo).
 	StepID *string `json:"step_id,omitempty"`
 }
@@ -84,8 +89,11 @@ func (s *Service) acceptanceOf(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		a.SignedAt = &x
 	}
 	req := row.AcceptanceRequestID
-	a.Why = s.whyNotRequest(ctx, tx, actor, v, a.Status)
-	a.CanRequest = a.Why == ""
+	st, err := s.decideRequest(ctx, tx, actor, v, a.Status)
+	if err != nil {
+		return nil, err
+	}
+	a.Why, a.CanRequest, a.Signer, a.Missing = st.why, st.why == "", st.signer, st.missing
 	if a.Status == AcceptRequested && req != nil && actor.MemberID != "" {
 		step, err := q.PendingAcceptanceStep(ctx, testsql.PendingAcceptanceStepParams{RequestID: *req, MemberID: actor.MemberID, IsAdmin: engine.ActsAsAdmin(actor)})
 		switch {
@@ -98,39 +106,12 @@ func (s *Service) acceptanceOf(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	return &a, nil
 }
 
-// whyNotRequest: il primo motivo per cui l'accettazione non si può chiedere adesso; vuoto se si può.
-func (s *Service) whyNotRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, v *CycleView, status string) string {
-	switch {
-	case v.Origin != "native":
-		return "imported"
-	case sqlval.Deref(v.Kind) != KindAcceptance:
-		return "kind"
-	case v.Project == nil:
-		return "project"
-	case status == AcceptRequested:
-		return "requested"
-	case status == AcceptSigned:
-		return "signed"
-	case v.Counts.Planned == 0:
-		return "empty"
-	}
-	if !actor.Has(PermWrite) {
-		ok, err := engine.HasRole(ctx, tx, v.Project.ID, actor.MemberID, []string{"project_manager"})
-		if err != nil || !ok {
-			return "permission"
-		}
-	}
-	return ""
-}
-
 // requestRefusal traduce il motivo per cui l'accettazione non si può chiedere nell'errore da mostrare ("" = si può).
-func requestRefusal(why string) error {
-	switch why {
+func requestRefusal(st requestState) error {
+	switch st.why {
 	case "":
 	case "permission":
 		return engine.ErrForbidden
-	case "project":
-		return engine.InvalidCode("validation.testing.acceptance_project", "project", "per chiedere l'accettazione il ciclo deve appartenere a un progetto")
 	case "kind":
 		return engine.InvalidCode("validation.testing.acceptance_kind", "kind", "l'accettazione si chiede solo per i cicli di tipo accettazione")
 	case "requested":
@@ -139,13 +120,16 @@ func requestRefusal(why string) error {
 		return engine.InvalidCode("validation.testing.acceptance_signed", "acceptance", "il ciclo è già firmato")
 	case "empty":
 		return engine.InvalidCode("validation.testing.acceptance_empty", "cycle", "il ciclo non ha nessun caso pianificato")
+	case "results":
+		return engine.InvalidCode("validation.testing.acceptance_results", "cycle", "il ciclo importato non ha ancora esiti: importali dallo strumento di origine")
 	default:
-		return engine.InvalidCode("validation.testing.acceptance_kind", "cycle", "l'accettazione non si può chiedere per questo ciclo")
+		return signerRefusal(st)
 	}
 	return nil
 }
 
-// RequestAcceptance chiede la firma del business sul ciclo di accettazione (testing.write o PM del progetto).
+// RequestAcceptance chiede la firma del business sul ciclo di accettazione: chi gestisce i test, il PM del progetto o,
+// senza progetto, chi conduce il change o risponde dell'applicazione.
 func (s *Service) RequestAcceptance(ctx context.Context, tx pgx.Tx, actor engine.Actor, cycleID string) (*CycleView, error) {
 	if !canRead(actor) {
 		return nil, engine.ErrForbidden
@@ -163,60 +147,86 @@ func (s *Service) RequestAcceptance(ctx context.Context, tx pgx.Tx, actor engine
 	if err != nil {
 		return nil, err
 	}
+	// Prima della ricerca del firmatario: senza politica non si saprebbe chi cercare.
+	if _, err := approval.EnsureStagePolicy(ctx, tx, StageAcceptance, defaultAcceptancePolicy()); err != nil {
+		return nil, err
+	}
 	status, err := q.CycleAcceptanceStatus(ctx, v.ID)
 	if err != nil {
 		return nil, err
 	}
-	if err := requestRefusal(s.whyNotRequest(ctx, tx, actor, v, status)); err != nil {
-		return nil, err
-	}
-	exit, err := s.CycleExit(ctx, tx, v.ID)
+	st, err := s.decideRequest(ctx, tx, actor, v, status)
 	if err != nil {
 		return nil, err
 	}
-	ready, err := conditionReady(ctx, tx, v.ID, exit)
-	if err != nil {
+	if err := requestRefusal(st); err != nil {
 		return nil, err
 	}
-	if !ready {
-		if exit.Met {
-			return nil, planError(ctx)
-		}
-		return nil, engine.InvalidParams("validation.testing.exit_not_met", "criteria", map[string]any{"lines": exit.UnmetText()},
-			"i criteri di uscita non sono soddisfatti: %s", exit.UnmetText())
-	}
-	project, err := s.eng.Get(ctx, tx, actor, v.Project.ID)
-	if err != nil {
+	if err := s.exitReady(ctx, tx, v.ID); err != nil {
 		return nil, err
 	}
-	if _, err := approval.EnsureStagePolicy(ctx, tx, StageAcceptance, defaultAcceptancePolicy()); err != nil {
+	var anchor *engine.Element
+	if v.Project == nil {
+		anchor = st.signer.el
+	} else if anchor, err = s.eng.Get(ctx, tx, actor, v.Project.ID); err != nil {
 		return nil, err
 	}
-	label := i18n.Tc(ctx, "testing.acceptance.label", i18n.P{"cycle": v.Name})
-	rq, err := s.openAcceptance(ctx, tx, actor, project, v.ID, label)
-	if err != nil {
-		return nil, err
-	}
-	if rq == "" {
-		return nil, engine.InvalidCode("validation.testing.acceptance_no_approvers", "approval", "nessuno è indicato per firmare l'accettazione: configuralo in Chi approva")
-	}
-	if err := q.MarkAcceptanceRequested(ctx, testsql.MarkAcceptanceRequestedParams{ID: v.ID, RequestID: rq}); err != nil {
-		return nil, err
-	}
-	if err := s.SnapshotAcceptance(ctx, tx, v.ID, rq); err != nil {
-		return nil, err
-	}
-	if err := engine.AddActivity(ctx, tx, project.ID, actor.MemberID, "test", "acceptance_requested", cycleRefPayload{Cycle: v.Name, CycleID: v.ID}, nil); err != nil {
-		return nil, err
-	}
-	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "testing.acceptance.request", EntityType: "test_cycle", EntityID: v.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
-		Approval string `json:"approval"`
-		Project  string `json:"project"`
-	}{rq, project.Key}); err != nil {
+	if err := s.sendAcceptance(ctx, tx, actor, anchor, v); err != nil {
 		return nil, err
 	}
 	return s.Cycle(ctx, tx, actor, v.ID)
+}
+
+// exitReady rifiuta la richiesta se i criteri di uscita non sono soddisfatti, dicendo quali righe mancano.
+func (s *Service) exitReady(ctx context.Context, tx pgx.Tx, cycleID string) error {
+	exit, err := s.CycleExit(ctx, tx, cycleID)
+	if err != nil {
+		return err
+	}
+	ready, err := conditionReady(ctx, tx, cycleID, exit)
+	switch {
+	case err != nil || ready:
+		return err
+	case exit.Met:
+		return planError(ctx)
+	}
+	return engine.InvalidParams("validation.testing.exit_not_met", "criteria", map[string]any{"lines": exit.UnmetText()},
+		"i criteri di uscita non sono soddisfatti: %s", exit.UnmetText())
+}
+
+// acceptanceAsked è la riga del registro della richiesta: il progetto, oppure l'elemento su cui si firma senza progetto.
+type acceptanceAsked struct {
+	Approval string `json:"approval"`
+	Element  string `json:"element,omitempty"`
+	Project  string `json:"project,omitempty"`
+}
+
+// sendAcceptance apre la richiesta di firma su anchor, fotografa il ciclo e lascia traccia.
+func (s *Service) sendAcceptance(ctx context.Context, tx pgx.Tx, actor engine.Actor, anchor *engine.Element, v *CycleView) error {
+	q := testsql.New(tx)
+	label := i18n.Tc(ctx, "testing.acceptance.label", i18n.P{"cycle": v.Name})
+	rq, err := s.openAcceptance(ctx, tx, actor, anchor, v.ID, label)
+	if err != nil {
+		return err
+	}
+	if rq == "" {
+		return signerRefusal(requestState{why: whyPolicy})
+	}
+	if err := q.MarkAcceptanceRequested(ctx, testsql.MarkAcceptanceRequestedParams{ID: v.ID, RequestID: rq}); err != nil {
+		return err
+	}
+	if err := s.SnapshotAcceptance(ctx, tx, v.ID, rq); err != nil {
+		return err
+	}
+	if err := engine.AddActivity(ctx, tx, anchor.ID, actor.MemberID, "test", "acceptance_requested", cycleRefPayload{Cycle: v.Name, CycleID: v.ID}, nil); err != nil {
+		return err
+	}
+	asked := acceptanceAsked{Approval: rq, Project: anchor.Key}
+	if v.Project == nil {
+		asked = acceptanceAsked{Approval: rq, Element: anchor.Key}
+	}
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "testing.acceptance.request", EntityType: "test_cycle", EntityID: v.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, asked)
 }
 
 // closeAcceptance applica l'esito dell'approvazione al ciclo.
@@ -229,7 +239,7 @@ func (s *Service) closeAcceptance(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return err
 	}
-	id, name, projectID := cycle.ID, cycle.Name, cycle.ProjectElementID
+	id, name := cycle.ID, cycle.Name
 	// Quello che c'era quando si è deciso: se la richiesta non aveva una fotografia (richieste di prima), la si prende ora,
 	// prima di cambiare lo stato, così la pagina di firma dice poi «al momento della firma».
 	if outcome != "cancelled" {
@@ -261,8 +271,8 @@ func (s *Service) closeAcceptance(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return err
 	}
-	if projectID != nil {
-		if err := engine.AddActivity(ctx, tx, *projectID, actor.MemberID, "test", field, struct {
+	if cycle.AnchorID != "" {
+		if err := engine.AddActivity(ctx, tx, cycle.AnchorID, actor.MemberID, "test", field, struct {
 			Comment string `json:"comment"`
 			Cycle   string `json:"cycle"`
 			CycleID string `json:"cycle_id"`
@@ -311,8 +321,8 @@ func (s *Service) decayAcceptance(ctx context.Context, tx pgx.Tx, actor engine.A
 		CycleID string `json:"cycle_id"`
 		Was     string `json:"was"`
 	}{caseKey, lock.Name, cycleID, lock.AcceptanceStatus}
-	if lock.ProjectElementID != nil {
-		if err := engine.AddActivity(ctx, tx, *lock.ProjectElementID, actor.MemberID, "test", "acceptance_decayed", decayed, nil); err != nil {
+	if lock.AnchorID != "" {
+		if err := engine.AddActivity(ctx, tx, lock.AnchorID, actor.MemberID, "test", "acceptance_decayed", decayed, nil); err != nil {
 			return err
 		}
 	}

@@ -11,7 +11,7 @@ with planned as (
  from acceptance_plans p join test_sets s on s.id=p.anchor_id where s.project_element_id=sqlc.arg(project_id)::uuid and (sqlc.arg(app_id)::text='' or s.application_element_id::text=sqlc.arg(app_id)::text))
  select count(*)::bigint as total, (count(*) filter (where ok))::bigint as signed from (select ok from planned union all select acceptance_status='signed' from (
 			select distinct on (coalesce(application_element_id::text, ''), lower(release)) acceptance_status
-			from test_sets s where not exists(select from planned p where p.application_element_id=s.application_element_id and lower(p.release)=lower(s.release)) and origin = 'native' and cycle_kind = 'acceptance' and project_element_id = sqlc.arg(project_id)::uuid
+			from test_sets s where not exists(select from planned p where p.application_element_id=s.application_element_id and lower(p.release)=lower(s.release)) and origin in ('native', 'import') and cycle_kind = 'acceptance' and project_element_id = sqlc.arg(project_id)::uuid
 			  and (sqlc.arg(app_id)::text = '' or application_element_id is null or application_element_id::text = sqlc.arg(app_id)::text)
 			order by coalesce(application_element_id::text, ''), lower(release), first_seen_at desc) l) z;
 

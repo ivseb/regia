@@ -17,7 +17,8 @@ export default {
   "test.project.search": "Cerca un progetto",
   "test.project.suggested": "Proposto: {title}",
   "test.project.useSuggested": "Usa questo progetto",
-  "test.project.hint": "Serve per chiedere l'accettazione e per la matrice di tracciabilità del progetto.",
+  "test.project.hint":
+    "Serve per la matrice di tracciabilità. Senza progetto l'accettazione si chiede con il change, oppure con applicazione e versione.",
 
   "test.exit.title": "Criteri di uscita",
   "test.exit.intro":
@@ -59,11 +60,33 @@ export default {
   "test.acc.requested": "L'accettazione è stata chiesta.",
   "test.acc.sign": "Apri e firma",
   "test.acc.why.kind": "L'accettazione si chiede solo per i cicli di tipo accettazione.",
-  "test.acc.why.project": "Scegli il progetto del ciclo: la richiesta di firma si ancora al progetto.",
-  "test.acc.why.permission": "Solo chi gestisce i test o il responsabile del progetto può chiedere l'accettazione.",
+  "test.acc.why.permission":
+    "Può chiedere l'accettazione chi gestisce i test, oppure il responsabile del progetto, del change o dell'applicazione.",
   "test.acc.why.empty": "Il ciclo non ha ancora nessun caso pianificato.",
   "test.acc.why.requested": "La richiesta è già in attesa di decisione.",
   "test.acc.why.signed": "Il ciclo è già firmato. Un nuovo esito fa decadere la firma.",
+  "test.acc.why.results":
+    "Il ciclo importato non ha ancora esiti: si aggiungono ripetendo l'importazione dallo strumento di origine.",
+  "test.acc.why.context":
+    "Per chiedere la firma indica che cosa si consegna: il progetto, il change, oppure l'applicazione con la versione.",
+  "test.acc.why.policy":
+    "Nessuno può ancora firmare: «Chi approva» non indica una persona per l'accettazione dei test. Lo sistema chi amministra l'organizzazione.",
+  "test.acc.why.signer":
+    "Nessuno può ancora firmare: sull'applicazione manca «{role}». Lo indica chi la gestisce, in «Persone e ruoli».",
+  "test.acc.why.signerNowhere":
+    "Nessuno può ancora firmare: manca «{role}». Indica l'applicazione del ciclo, oppure chiedi a chi conduce il change di collegarlo alla sua richiesta.",
+  "test.acc.why.self":
+    "L'unica persona che può firmare sei tu, e chi chiede non firma: falla chiedere a un'altra persona che gestisce i test.",
+  "test.acc.openApplication": "Apri {title}",
+  "test.acc.signer.application": "Firmerà {who}, come indicato sull'applicazione",
+  "test.acc.signer.change": "Firmerà {who}, come indicato sul change",
+  "test.acc.signer.request": "Firmerà {who}, come indicato sulla richiesta",
+  "test.acc.gateScope":
+    "Il gate di rilascio riconosce la firma solo se il ciclo ha applicazione e versione. Indicale prima: dopo la richiesta non si cambiano.",
+  "test.imported.classify": "Indica tipo e consegna",
+  "test.imported.title": "Tipo e consegna del ciclo importato",
+  "test.imported.hint":
+    "Nome, date ed esiti restano quelli dello strumento di origine. Ciò che indichi qui resta anche se ripeti l'importazione.",
   "test.acc.rejectedHint": "Correggi il ciclo e chiedi di nuovo l'accettazione.",
   "test.acc.lapseHint": "Se dopo la firma cambia un esito del ciclo, la firma decade.",
 
@@ -73,9 +96,11 @@ export default {
   "test.firma.loading": "Carico ciò che devi firmare…",
   "test.firma.acceptance": "Accettazione di un ciclo di test",
   "test.firma.acceptanceIntroClosed":
-    "Il team ti chiede di accettare il collaudo «{cycle}» del progetto {project}: le prove sono finite. Se il risultato ti sta bene, firma.",
+    "Il team ti chiede di accettare il collaudo «{cycle}» {what}: le prove sono finite. Se il risultato ti sta bene, firma.",
   "test.firma.acceptanceIntroOpen":
-    "Il team ti chiede di accettare il collaudo «{cycle}» del progetto {project}. Le prove sono ancora aperte: quello che vedi è il risultato di oggi.",
+    "Il team ti chiede di accettare il collaudo «{cycle}» {what}. Le prove sono ancora aperte: quello che vedi è il risultato di oggi.",
+  "test.firma.ofProject": "del progetto {project}",
+  "test.firma.ofDelivery": "per {delivery}",
   "test.firma.sum.title": "Prima di firmare, guarda questi punti:",
   "test.firma.sum.allGood": {
     one: "L'unica prova è passata e non ci sono difetti aperti.",
@@ -96,7 +121,7 @@ export default {
   "test.firma.changed":
     "Da allora i dati del ciclo sono cambiati (per esempio un caso eseguito di nuovo). Se vuoi decidere sui dati di adesso, respingi con una motivazione e chiedi di rifare la richiesta.",
   "test.firma.ifSignAcc":
-    "Accetti il collaudo: il progetto può andare avanti verso il rilascio. Il team riceve la tua firma.",
+    "Accetti il collaudo: il lavoro può andare avanti verso il rilascio. Il team riceve la tua firma.",
   "test.firma.ifSignDoc":
     "Approvi questa versione del documento: diventa quella che vale. L'autore riceve la tua firma.",
   "test.firma.ifReject":
@@ -112,7 +137,7 @@ export default {
   "test.firma.decided.rejected": "Respinto da {by} il {when}.",
   "test.firma.decided.signedMine": "Hai firmato il {when}.",
   "test.firma.decided.rejectedMine": "Hai respinto il {when}.",
-  "test.firma.acceptanceIntroDecided": "Collaudo «{cycle}» del progetto {project}.",
+  "test.firma.acceptanceIntroDecided": "Collaudo «{cycle}» {what}.",
   "test.firma.documentIntroDecided": "Versione {version} di «{title}».",
   "test.firma.atSign.summary":
     "Al momento della firma ({when}): {met} criteri su {total} soddisfatti, {passed} casi su {cases} superati, difetti aperti: {defects}.",

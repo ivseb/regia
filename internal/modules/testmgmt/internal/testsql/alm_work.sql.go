@@ -358,7 +358,7 @@ func (q *Queries) SetRunLinks(ctx context.Context, arg SetRunLinksParams) (int64
 }
 
 const setSetCycle = `-- name: SetSetCycle :exec
-update test_sets set cycle = left($1::text, 200), release = left($2::text, 200) where id = $3::uuid
+update test_sets set cycle = left($1::text, 200), release = case when cycle_kind is null then left($2::text, 200) else release end where id = $3::uuid
 `
 
 type SetSetCycleParams struct {
@@ -550,9 +550,10 @@ const upsertImportedSet = `-- name: UpsertImportedSet :one
 insert into test_sets (tenant_id, id, origin, source_key, external_id, project, name, folder, status, change_number,
 				application_element_id, url, source_updated_at)
 			values (app_tenant(), gen_random_uuid(), 'import', $1::text, $2::text, $3::text, $4::text, left($5::text, 500), 'closed', $6::text, $7::uuid, $8::text, now())
-			on conflict (tenant_id, origin, source_key) do update set name = excluded.name, folder = excluded.folder, change_number = excluded.change_number,
-				application_element_id = coalesce(excluded.application_element_id, test_sets.application_element_id), updated_at = now()
-			returning id::text
+			on conflict (tenant_id, origin, source_key) do update set name = excluded.name, folder = excluded.folder,
+				change_number = case when test_sets.cycle_kind is null then excluded.change_number else test_sets.change_number end,
+				application_element_id = case when test_sets.cycle_kind is null then coalesce(excluded.application_element_id, test_sets.application_element_id) else test_sets.application_element_id end, updated_at = now()
+			returning id::text as id, (acceptance_status in ('requested', 'signed'))::bool as accepted
 `
 
 type UpsertImportedSetParams struct {
@@ -566,7 +567,13 @@ type UpsertImportedSetParams struct {
 	Url           string
 }
 
-func (q *Queries) UpsertImportedSet(ctx context.Context, arg UpsertImportedSetParams) (string, error) {
+type UpsertImportedSetRow struct {
+	ID       string
+	Accepted bool
+}
+
+// Un ciclo a cui si è dato un tipo ha la consegna indicata in Regia: change e applicazione non si riscrivono.
+func (q *Queries) UpsertImportedSet(ctx context.Context, arg UpsertImportedSetParams) (UpsertImportedSetRow, error) {
 	row := q.db.QueryRow(ctx, upsertImportedSet,
 		arg.SourceKey,
 		arg.ExternalID,
@@ -577,7 +584,7 @@ func (q *Queries) UpsertImportedSet(ctx context.Context, arg UpsertImportedSetPa
 		arg.ApplicationID,
 		arg.Url,
 	)
-	var id string
-	err := row.Scan(&id)
-	return id, err
+	var i UpsertImportedSetRow
+	err := row.Scan(&i.ID, &i.Accepted)
+	return i, err
 }

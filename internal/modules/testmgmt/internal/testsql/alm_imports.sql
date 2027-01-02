@@ -52,6 +52,13 @@ delete from test_defects where origin = 'import' and source_key like sqlc.arg(pr
 -- name: RollbackRuns :execrows
 delete from test_runs where origin = 'import' and source_key like sqlc.arg(prefix)::text || '%';
 
+-- name: ImportedItemUnchanged :one
+select exists(select from test_set_items where test_set_id = sqlc.arg(test_set_id)::uuid and source_key = sqlc.arg(source_key)::text and status = sqlc.arg(status)::text);
+
+-- name: ImportedSetsWithAcceptance :one
+select count(*) from test_sets s where s.origin = 'import' and s.source_key like sqlc.arg(prefix)::text || '%'
+  and exists(select from acceptance_records r where r.cycle_id = s.id);
+
 -- name: RollbackSets :execrows
 delete from test_sets where origin = 'import' and source_key like sqlc.arg(prefix)::text || '%';
 

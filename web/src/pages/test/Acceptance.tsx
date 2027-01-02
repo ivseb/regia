@@ -8,6 +8,7 @@ import { ErrorNote, Loading, SectionTitle, date, useSingleSubmission } from "../
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
 import { Dialog } from "../../components/work-ui";
+import { AcceptanceRequest } from "./AcceptanceRequest";
 import {
   CYCLE_KINDS,
   testingApi,
@@ -75,21 +76,15 @@ function ExitSummary({ d }: { d: CycleView }) {
 }
 
 /** Stato dell'accettazione e criteri di uscita, nella pagina del ciclo. */
-export function AcceptanceBlock({ d }: { d: CycleView }) {
+export function AcceptanceBlock({ d, onEdit }: { d: CycleView; onEdit?: () => void }) {
   const t = useT();
-  const qc = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [asked, setAsked] = useState(false);
-  const request = useSingleSubmission({
-    mutationFn: () => testingApi.requestAcceptance(d.id),
-    onSuccess: (r) => {
-      setAsked(true);
-      qc.setQueryData(["testing", "cycle", d.id], r);
-      void qc.invalidateQueries({ queryKey: ["testing", "cycles"] });
-    },
-  });
-  if (d.origin !== "native") return null;
+  // Un ciclo importato ha criteri e firma da quando se ne indica il tipo.
+  if (d.origin !== "native" && !d.exit) return null;
   const a = d.acceptance;
+  const waiting = a?.status === "requested" || a?.status === "signed";
+  const canSetExit = (d.can.edit && d.status === "open") || (!!d.can.classify && !waiting);
   const isAcc = d.kind === "acceptance";
   const changed = d.items.filter((it) => it.tested_revision && it.revision && it.tested_revision !== it.revision);
   const states = [...new Set(d.items.map((it) => it.case_state).filter(Boolean))];
@@ -101,7 +96,7 @@ export function AcceptanceBlock({ d }: { d: CycleView }) {
     >
       <SectionTitle
         aside={
-          d.can.edit && d.status === "open" ? (
+          canSetExit ? (
             <button type="button" className="text-[12px] text-accent underline" onClick={() => setEditing(true)}>
               {t("test.exit.edit")}
             </button>
@@ -159,25 +154,12 @@ export function AcceptanceBlock({ d }: { d: CycleView }) {
               </ul>
             </details>
           )}
-          {a.can_request && (
-            <button
-              type="button"
-              className="btn btn-primary min-h-[44px] self-start"
-              disabled={request.isPending}
-              onClick={() => request.mutate()}
-            >
-              {t("test.acc.request")}
-            </button>
-          )}
-          {!a.can_request && a.why && ["kind", "project", "permission", "empty", "requested"].includes(a.why) && (
-            <span className="text-[12.5px] text-muted">{t(`test.acc.why.${a.why}` as Key)}</span>
-          )}
+          <AcceptanceRequest d={d} a={a} onAsked={() => setAsked(true)} onEdit={onEdit} />
           {a.step_id && (
             <Link to="/portal/signature/$step" params={{ step: a.step_id }} className="btn self-start no-underline">
               {t("test.acc.sign")}
             </Link>
           )}
-          <ErrorNote error={request.error} />
         </div>
       )}
       {editing && <ExitDialog d={d} onClose={() => setEditing(false)} />}

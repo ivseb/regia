@@ -141,7 +141,7 @@ Nella pagina del caso, **Esecuzioni** elenca tutte le esecuzioni del caso, in tu
 
 ## Tipo del ciclo e criteri di uscita
 
-Ogni ciclo può avere un **tipo**: sistema, integrazione, accettazione (UAT), regressione, prestazioni, sicurezza. I cicli importati da ALM o creati prima restano «senza tipo». Nell'elenco dei cicli si filtra per tipo. Il ciclo può anche appartenere a un **progetto**: serve per chiedere l'accettazione e per la matrice di tracciabilità. Se un solo progetto ha lavoro sull'applicazione del ciclo, Regia lo propone.
+Ogni ciclo può avere un **tipo**: sistema, integrazione, accettazione (UAT), regressione, prestazioni, sicurezza. I cicli importati da ALM o creati prima restano «senza tipo» finché non lo si indica. Nell'elenco dei cicli si filtra per tipo. Il ciclo può anche appartenere a un **progetto**: serve per la matrice di tracciabilità, e allora la firma la mette la referente di business del progetto. Se un solo progetto ha lavoro sull'applicazione del ciclo, Regia lo propone.
 
 I **criteri di uscita** dicono quando il ciclo può dirsi finito. Ognuno è una riga scritta in parole semplici, con l'esito:
 - una percentuale minima di casi conclusi, di partenza il 100%. Si contano i superati e i falliti sul totale dei casi applicabili. Un blocco o una prova incompleta resta da concludere. Se nessun caso è applicabile, la soglia richiesta non è raggiunta;
@@ -168,13 +168,31 @@ Il piano conterrà quattro istanze dello stesso caso. Ripetendo una di queste pr
 
 ## Accettazione del business
 
-Un ciclo di tipo **accettazione** con un progetto e i criteri soddisfatti si fa firmare dal business:
+Un ciclo di tipo **accettazione** con i criteri soddisfatti si fa firmare dal business. Deve dire che cosa si consegna: un progetto, un change, oppure un'applicazione con la sua versione.
 
 1. Chi gestisce i test, o il responsabile del progetto, apre il ciclo e preme **Chiedi l'accettazione**. Se un criterio non è soddisfatto, Regia dice quale, con la frase di quella riga.
-2. La **referente di business** del progetto trova il passo in **Da decidere** nel portale e lo apre. Non ha bisogno del ruolo «Lettore»: vede solo il riepilogo da firmare, cioè i criteri, l'ultimo esito di ogni caso, i difetti aperti e le prime righe della matrice di tracciabilità. Non vede il resto del progetto.
+2. La **referente di business** trova il passo in **Da decidere** nel portale e lo apre. Non ha bisogno del ruolo «Lettore»: vede solo il riepilogo da firmare, cioè i criteri, l'ultimo esito di ogni caso, i difetti aperti e le prime righe della matrice di tracciabilità. Non vede il resto del lavoro.
 3. **Firma**, oppure **Respinge** con una nota (obbligatoria). Chi ha chiesto non può firmare la propria richiesta.
 
 Dopo la firma il ciclo mostra «Firmata da…, il…» e la storia del progetto lo registra. Se la firma è respinta, si corregge il ciclo e si chiede di nuovo. **Se dopo la firma cambia qualcosa** (un caso aggiunto o tolto, un esito diverso), la firma **decade** e la storia dice perché: va richiesta di nuovo.
+
+### Senza progetto
+
+Chi può firmare lo dice sempre «Chi approva», alla voce «Accettazione dei test (UAT)»: di partenza è il responsabile di business. Con un progetto la persona si cerca nel progetto. Senza progetto si cerca, in quest'ordine, dove il ruolo è assegnato:
+
+1. sul **change** del ciclo;
+2. sulla **richiesta** da cui il change nasce;
+3. sull'**applicazione** del ciclo, oppure sull'unica applicazione toccata dal change.
+
+Chi ha il ruolo proprio lì viene prima di chi lo ha per tutto il reparto o per l'organizzazione. Il ciclo scrive chi firmerà prima ancora di chiederlo. Se non c'è nessuno, dice quale ruolo manca e dove indicarlo: di solito nella pagina dell'applicazione, in **Persone e ruoli**.
+
+Oltre a chi gestisce i test, può chiedere la firma il responsabile del change o dell'applicazione. La storia dell'elemento su cui si firma registra richiesta, firma e decadenza.
+
+### Cicli importati
+
+Anche un ciclo importato si fa firmare, purché abbia almeno un esito. Chi gestisce i test preme **Indica tipo e consegna** e sceglie tipo, progetto, applicazione, versione e change. Nome, date ed esiti restano quelli dello strumento di origine. Ciò che si indica in Regia resta anche se la migrazione si riesegue. Se la migrazione porta un esito diverso, la firma decade.
+
+I test set letti in diretta dal connettore ALM restano in sola lettura: per farli firmare si importano.
 
 Lo stesso riepilogo da firmare serve per i **documenti controllati**: chi ha solo il ruolo «Richiedente» e deve approvare una versione ne vede il testo dal portale, senza leggere lo spazio della documentazione.
 
@@ -182,6 +200,7 @@ Lo stesso riepilogo da firmare serve per i **documenti controllati**: chi ha sol
 
 - Nei cancelli di fase e nelle condizioni dei progetti, il fatto `acceptance_signed` dice se un ciclo di accettazione del progetto è firmato. Ci sono anche `cycles_criteria_unmet` e `open_failed_tests`.
 - La regola **UAT firmato** richiede la versione effettiva del rilascio. Una firma di un’altra versione non passa sul solo numero di change. Per la stessa applicazione e versione il ciclo dello stesso change ha precedenza su quello privo di numero. A parità di corrispondenza conta il ciclo più recente. Una condizione che esclude il percorso resta valida.
+- Un ciclo senza applicazione o senza versione si può firmare, ma il gate non lo riconosce: la pagina del ciclo lo dice prima della richiesta.
 - Alla richiesta di firma si vincolano anche applicazione, versione, ambiente e change. Per ripetere il collaudo su una nuova versione crea un ciclo e riusa il piano precedente. La firma rimane sulla consegna originale.
 
 
@@ -267,7 +286,7 @@ Dopo la migrazione:
 - lo storico conta nella certificazione del rilascio (origine «storico ALM») se lo strumento dei test dell'applicazione è «Regia» o «Entrambi»;
 - **Passa l'applicazione a Regia** imposta Regia come strumento dei test dell'applicazione migrata.
 
-**Riesegui** legge di nuovo il progetto e aggiunge solo ciò che manca o è cambiato (nuove esecuzioni, stato dei difetti): i casi già migrati non si sovrascrivono. **Annulla la migrazione** toglie tutto ciò che è stato migrato da quel progetto; ALM non cambia mai.
+**Riesegui** legge di nuovo il progetto e aggiunge solo ciò che manca o è cambiato (nuove esecuzioni, stato dei difetti): i casi già migrati non si sovrascrivono. **Annulla la migrazione** toglie tutto ciò che è stato migrato da quel progetto; ALM non cambia mai. Se per un ciclo migrato è già stata chiesta la firma del business, la migrazione non si annulla più.
 
 ## Permessi
 
@@ -276,8 +295,8 @@ Dopo la migrazione:
 | Scrivere i casi di test (`testing.write`) | Responsabile dei test | casi, passi, cartelle, cicli |
 | Eseguire i test (`testing.execute`) | Responsabile dei test, Tester | esecuzione e bug dai passi |
 | Configurare la gestione dei test (`testing.admin`) | Responsabile dei test | preparazione e scelta dello strumento dei test |
-| Chiedere l'accettazione | Responsabile dei test, responsabile del progetto | richiesta di firma del ciclo di accettazione |
-| Firmare l'accettazione | Referente di business del progetto | firma dal portale, anche con il solo ruolo «Richiedente» |
+| Chiedere l'accettazione | Responsabile dei test; responsabile del progetto oppure, senza progetto, del change o dell'applicazione | richiesta di firma del ciclo di accettazione |
+| Firmare l'accettazione | Referente di business del progetto oppure, senza progetto, del change, della richiesta o dell'applicazione | firma dal portale, anche con il solo ruolo «Richiedente» |
 | Inviare i dati delle pipeline (`devsecops.write`) | Pipeline | risultati JUnit |
 
 Leggere il piano richiede solo di leggere gli elementi. In uno spazio riservato valgono i ruoli sullo spazio, come per gli altri elementi.

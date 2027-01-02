@@ -1,7 +1,7 @@
 -- name: AcceptanceCycle :one
 select s.id, s.name, s.acceptance_status, m.display_name, s.acceptance_signed_at
 from test_sets s left join members m on m.tenant_id = s.tenant_id and m.id = s.acceptance_signed_by
-where s.origin = 'native' and s.cycle_kind = any(sqlc.arg(kinds)::text[]) and s.application_element_id::text = sqlc.arg(app_id)::text
+where s.origin in ('native', 'import') and s.cycle_kind = any(sqlc.arg(kinds)::text[]) and s.application_element_id::text = sqlc.arg(app_id)::text
   and lower(s.release) = lower(sqlc.arg(version)::text)
   and (cardinality(sqlc.arg(numbers)::text[]) = 0 or s.change_number = '' or s.change_number = any(sqlc.arg(numbers)::text[]))
 order by (s.change_number = any(sqlc.arg(numbers)::text[])) desc, s.first_seen_at desc, s.id desc limit 1;

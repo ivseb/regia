@@ -10,6 +10,46 @@ import (
 	"time"
 )
 
+const acceptanceSpots = `-- name: AcceptanceSpots :many
+with s as (select change_number, release, application_element_id from test_sets where id = $1::uuid),
+c as (select c.element_id, c.request_element_id from changes c join s on s.change_number <> '' and (c.number = s.change_number or s.change_number = any(c.aliases))),
+concerned as (select distinct r.target_id from c join relations r on r.source_id = c.element_id
+	join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'change_concerns')
+select x.id::text as id, x.kind::text as kind from (
+	select element_id as id, 'change' as kind, 1 as ord from c
+	union all select request_element_id, 'request', 2 from c
+	union all select application_element_id, 'application', 3 from s where s.release <> '' or s.change_number <> ''
+	union all select target_id, 'application', 4 from concerned where (select application_element_id from s) is null and (select count(*) from concerned) = 1
+) x where x.id is not null order by x.ord, x.id
+`
+
+type AcceptanceSpotsRow struct {
+	ID   string
+	Kind string
+}
+
+// Dove cercare chi firma un ciclo senza progetto, da ciò che si consegna in su: il change, la richiesta da cui nasce,
+// l'applicazione con la versione; senza applicazione, quella del change se è una sola.
+func (q *Queries) AcceptanceSpots(ctx context.Context, cycleID string) ([]AcceptanceSpotsRow, error) {
+	rows, err := q.db.Query(ctx, acceptanceSpots, cycleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AcceptanceSpotsRow{}
+	for rows.Next() {
+		var i AcceptanceSpotsRow
+		if err := rows.Scan(&i.ID, &i.Kind); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const cancelApprovalRequest = `-- name: CancelApprovalRequest :exec
 update approval_requests set status = 'cancelled', closed_at = now() where id::text = $1 and status = 'pending'
 `
@@ -118,14 +158,16 @@ func (q *Queries) LockCycle(ctx context.Context, id string) (string, error) {
 }
 
 const lockCycleForDecay = `-- name: LockCycleForDecay :one
-select acceptance_status, name, acceptance_request_id, project_element_id from test_sets where id::text = $1 for update
+select s.acceptance_status, s.name, s.acceptance_request_id,
+	coalesce(s.project_element_id::text, (select r.element_id::text from approval_requests r where r.id = s.acceptance_request_id), '')::text as anchor_id
+	from test_sets s where s.id::text = $1 for update of s
 `
 
 type LockCycleForDecayRow struct {
 	AcceptanceStatus    string
 	Name                string
 	AcceptanceRequestID *string
-	ProjectElementID    *string
+	AnchorID            string
 }
 
 func (q *Queries) LockCycleForDecay(ctx context.Context, id string) (LockCycleForDecayRow, error) {
@@ -135,25 +177,27 @@ func (q *Queries) LockCycleForDecay(ctx context.Context, id string) (LockCycleFo
 		&i.AcceptanceStatus,
 		&i.Name,
 		&i.AcceptanceRequestID,
-		&i.ProjectElementID,
+		&i.AnchorID,
 	)
 	return i, err
 }
 
 const lockCycleOfRequest = `-- name: LockCycleOfRequest :one
-select id::text as id, name, project_element_id from test_sets where acceptance_request_id::text = $1::text for update
+select s.id::text as id, s.name, coalesce(s.project_element_id::text, (select r.element_id::text from approval_requests r where r.id = s.acceptance_request_id), '')::text as anchor_id
+	from test_sets s where s.acceptance_request_id::text = $1::text for update of s
 `
 
 type LockCycleOfRequestRow struct {
-	ID               string
-	Name             string
-	ProjectElementID *string
+	ID       string
+	Name     string
+	AnchorID string
 }
 
+// L'elemento della richiesta è il progetto, oppure quello su cui si firma senza progetto.
 func (q *Queries) LockCycleOfRequest(ctx context.Context, requestID string) (LockCycleOfRequestRow, error) {
 	row := q.db.QueryRow(ctx, lockCycleOfRequest, requestID)
 	var i LockCycleOfRequestRow
-	err := row.Scan(&i.ID, &i.Name, &i.ProjectElementID)
+	err := row.Scan(&i.ID, &i.Name, &i.AnchorID)
 	return i, err
 }
 
@@ -208,6 +252,23 @@ update test_sets set acceptance_status = 'none', acceptance_signed_by = null, ac
 func (q *Queries) ResetCycleAcceptance(ctx context.Context, id string) error {
 	_, err := q.db.Exec(ctx, resetCycleAcceptance, id)
 	return err
+}
+
+const roleHeldOn = `-- name: RoleHeldOn :one
+select exists(select from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
+	where ra.element_id = $1::uuid and r.key = any($2::text[]) and assignment_active(ra.valid_from, ra.expires_at))
+`
+
+type RoleHeldOnParams struct {
+	ElementID string
+	Roles     []string
+}
+
+func (q *Queries) RoleHeldOn(ctx context.Context, arg RoleHeldOnParams) (bool, error) {
+	row := q.db.QueryRow(ctx, roleHeldOn, arg.ElementID, arg.Roles)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const setCycleAcceptance = `-- name: SetCycleAcceptance :exec

@@ -69,7 +69,8 @@ export default {
   "testing.context.missing": "Check links · {list}",
   "testing.context.standalone":
     "This cycle has no change reference. If it supports a release, check which change to link.",
-  "testing.context.project": "For project acceptance, check the cycle type and linked project.",
+  "testing.context.project":
+    "To have the business sign the tests, set the cycle type and what is being delivered: the project, the change, or the application with its version.",
   "testing.context.edit": "Review cycle",
   "testing.context.mismatch": "Cycle environment · {env}. Check steps {steps} for references to another environment.",
   "testing.context.review": "Review case {key}",

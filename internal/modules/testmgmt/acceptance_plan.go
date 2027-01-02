@@ -196,10 +196,10 @@ func (s *Service) AcceptancePlan(ctx context.Context, tx pgx.Tx, a engine.Actor,
 
 // Se più direzioni condividono il ciclo, il motore esige la decisione di
 // ciascun titolare. L'eventuale firma finale segue le decisioni dei singoli cicli.
-func (s *Service) openAcceptance(ctx context.Context, tx pgx.Tx, a engine.Actor, project *engine.Element, id, label string) (string, error) {
+func (s *Service) openAcceptance(ctx context.Context, tx pgx.Tx, a engine.Actor, anchor *engine.Element, id, label string) (string, error) {
 	shape, err := testsql.New(tx).AcceptanceApprovalShape(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return s.ap.OpenSubjectWith(ctx, tx, a, project, SubjectAcceptance, StageAcceptance, label, approval.Facts{})
+		return s.ap.OpenSubjectWith(ctx, tx, a, anchor, SubjectAcceptance, StageAcceptance, label, approval.Facts{})
 	}
 	if err != nil {
 		return "", err
@@ -214,7 +214,7 @@ func (s *Service) openAcceptance(ctx context.Context, tx pgx.Tx, a engine.Actor,
 	if shape.AnchorID == id && (shape.FinalMember != "" || shape.FinalBody != "") {
 		steps = append(steps, approval.Step{Approvers: []approval.Approver{{Member: shape.FinalMember, Body: shape.FinalBody}}})
 	}
-	return s.ap.OpenSubjectRule(ctx, tx, a, project, SubjectAcceptance, label, 0, approval.Rule{Steps: steps})
+	return s.ap.OpenSubjectRule(ctx, tx, a, anchor, SubjectAcceptance, label, 0, approval.Rule{Steps: steps})
 }
 
 // Dopo la prima richiesta si possono solo associare i cicli ancora mancanti.

@@ -70,7 +70,8 @@ export default {
   "testing.context.missing": "Collegamenti da verificare · {list}",
   "testing.context.standalone":
     "Questo ciclo non indica un change. Se serve per un rilascio, verifica a quale change va collegato.",
-  "testing.context.project": "Per l’accettazione del progetto verifica il tipo di ciclo e il progetto collegato.",
+  "testing.context.project":
+    "Per far firmare i test al business indica il tipo di ciclo e che cosa si consegna: il progetto, il change, oppure l’applicazione con la versione.",
   "testing.context.edit": "Rivedi il ciclo",
   "testing.context.mismatch":
     "Ambiente del ciclo · {env}. Istruzioni da verificare ai passi {steps}, dove si cita un ambiente diverso.",
