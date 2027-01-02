@@ -90,9 +90,14 @@ func (s *Service) EstimateCheckOf(ctx context.Context, tx pgx.Tx, actor engine.A
 	if out.Amount = row.EstimateHighCents; out.Amount == nil {
 		out.Amount = row.EstimateLowCents
 	}
-	// A richiesta approvata, o dove la stima non si cambia più, chiederne la verifica non serve.
+	// A richiesta approvata o ferma (sospesa, rimandata, respinta), o dove la stima non si cambia più, chiederne la verifica
+	// non serve.
+	stopped, err := s.stopped(ctx, tx, el)
+	if err != nil {
+		return out, err
+	}
 	out.Locked = len(locked) > 0
-	out.Expected = approved == nil && !out.Locked
+	out.Expected = approved == nil && !out.Locked && !stopped
 	if out.Verified = row.Verified; out.Verified {
 		out.By = sqlval.Deref(row.VerifiedBy)
 		out.At = row.VerifiedAt.Time.Format(time.DateOnly)
@@ -117,6 +122,18 @@ func (s *Service) EstimateCheckOf(ctx context.Context, tx pgx.Tx, actor engine.A
 		out.CanObject, err = gotLess(ctx, tx, el.ID)
 	}
 	return out, err
+}
+
+// stopped dice se sulla richiesta adesso non si lavora: è finita, o sta in una fase fuori dal percorso.
+func (s *Service) stopped(ctx context.Context, tx pgx.Tx, el *engine.Element) (bool, error) {
+	if el.StateCategory == "done" || el.StateCategory == "cancelled" {
+		return true, nil
+	}
+	flow, err := s.eng.FlowOf(ctx, tx, el)
+	if err != nil {
+		return false, err
+	}
+	return engine.PathIndex(flow.States, el.State) < 0, nil
 }
 
 // VerifyEstimate conferma gli importi di adesso, o toglie la conferma. low e high sono quelli che la persona ha letto: se nel

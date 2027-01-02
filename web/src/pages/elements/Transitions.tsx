@@ -18,6 +18,7 @@ import { RemedyButton, type Remedy } from "../../components/Remedy";
 import { namesPhase, sentence, waitsOnlyProject } from "../../lib/block";
 import { useWhoReviews, findReview } from "../work/DeveloperWork";
 import { EstimateFirst } from "../demand/EstimateCheck";
+import { byRole } from "./override-lines";
 
 // aria-describedby è un elenco di id separati da spazi: «In esecuzione» non può finire nell'id così com'è.
 const gateId = (to: string) => `gate-${to.replace(/\s+/g, "-")}`;
@@ -176,9 +177,15 @@ export function Transitions({
   const shown = list.filter((x) => !inMenu(x));
   // La riga sotto ogni pulsante; quella uguale per due o più pulsanti (di solito «Lo forzi da amministratore: spetta a…»)
   // si scrive una volta sola sotto la fila, non ripetuta sotto ciascuno.
+  // Quelle dei passaggi che spettano a ruoli diversi stanno in una riga sola.
+  const isForced = (t: Transition) => t.blocked.length > 0 && !!t.can_override;
+  const owners = byRole(shown.filter((t) => t.override && !isForced(t)));
+  const ownersLine = owners
+    .map((g) => tr("transitions.override.each", { labels: g.labels.map((l) => `«${l}»`).join(", "), roles: g.roles }))
+    .join("; ");
   const lineOf = (t: Transition): { text: string; flag: boolean; testId: string } | null => {
     const blocked = t.blocked.length > 0 && !t.can_override;
-    const forced = t.blocked.length > 0 && !!t.can_override;
+    const forced = isForced(t);
     const isReview = !!rev && t === rev.review && !blocked && !forced;
     const text = isReview
       ? reviewer
@@ -187,7 +194,9 @@ export function Transitions({
       : forced
         ? tr("byAdmin.passaggio.line")
         : t.override
-          ? tr("transitions.override.line", { roles: t.roles ?? "" })
+          ? owners.length > 1
+            ? tr("transitions.override.many", { who: ownersLine })
+            : tr("transitions.override.line", { roles: t.roles ?? "" })
           : exits
             ? null
             : backLine(t, detail, nm, tr);

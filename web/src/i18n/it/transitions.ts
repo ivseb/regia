@@ -10,6 +10,8 @@ export default {
   "transitions.confirm.reject":
     "«{label}» porta {key} in «{to}»: la decisione chiude la richiesta e il richiedente riceve un avviso.",
   "transitions.override.line": "Lo forzi da amministratore: spetta a {roles}.",
+  "transitions.override.many": "Li forzi da amministratore: {who}.",
+  "transitions.override.each": "{labels} spetta a {roles}",
   "transitions.override.reason": "Perché forzi «{label}» (resta nella storia)",
   "transitions.reserved.line": "spetta a {roles}.",
   "transitions.reserved.others": { one: "Un altro passaggio", other: "Altri {count} passaggi" },

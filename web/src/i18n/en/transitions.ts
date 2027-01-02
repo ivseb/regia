@@ -10,6 +10,8 @@ export default {
   "transitions.confirm.reject":
     "“{label}” moves {key} to “{to}”: the decision closes the request and the requester gets a notice.",
   "transitions.override.line": "You force it as administrator: it belongs to {roles}.",
+  "transitions.override.many": "You override these as administrator: {who}.",
+  "transitions.override.each": "{labels} is up to {roles}",
   "transitions.override.reason": "Why you force “{label}” (it stays in the history)",
   "transitions.reserved.line": "it belongs to {roles}.",
   "transitions.reserved.others": { one: "One other step", other: "{count} other steps" },

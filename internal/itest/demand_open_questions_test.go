@@ -203,6 +203,22 @@ func TestEstimateIsVerifiedByWhoKnowsTheWork(t *testing.T) {
 	if c := check(); c["verified"] != false {
 		t.Fatal(c)
 	}
+	// Mentre la richiesta è ferma non si chiede niente; quando riprende sì.
+	put := func(phase string) {
+		t.Helper()
+		if _, err := testDB.Owner.Exec(t.Context(), `update elements e set state_id = o.id from element_types t, options o
+			where e.id = $1 and t.id = e.type_id and o.option_set_id = t.state_set_id and o.name = $2`, id, phase); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("Rimandata")
+	if c := check(); c["expected"] != false || missing(summary(membro), "estimate_check") != nil {
+		t.Fatalf("da ferma non si chiede la verifica: %v", c)
+	}
+	put("In messa a punto")
+	if c := check(); c["expected"] != true {
+		t.Fatalf("ripresa, la verifica si chiede di nuovo: %v", c)
+	}
 	// A budget deciso la verifica non si chiede più.
 	if _, err := testDB.Owner.Exec(t.Context(), `insert into approval_requests (tenant_id, element_id, stage, subject, status, amount_cents, closed_at)
 		select tenant_id, id, 'Approvazione', 'stage_gate', 'approved', 900000, now() from elements where id = $1`, id); err != nil {
