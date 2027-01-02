@@ -106,3 +106,13 @@ func TestInstallmentsWithMultiplePayers(t *testing.T) {
 	e.team.do("POST", url, map[string]any{"position": 1}, http.StatusForbidden)
 	e.fin.do("POST", url, map[string]any{"position": 1}, http.StatusOK)
 }
+
+// Gli amministratori possono gestire il budget, ma un progetto senza stanziamenti
+// non ha rate da modificare o sbloccare.
+func TestUnfundedProjectInstallments(t *testing.T) {
+	e := newFundEnv(t, "unfunded")
+	project := e.admin.do("POST", "/api/v1/projects", map[string]any{"title": "App cliente", "template": "mixed"}, http.StatusCreated)
+	url := "/api/v1/projects/" + project["id"].(string) + "/money/" + e.fy
+	e.admin.do("PUT", url, map[string]any{"installments": []any{}}, http.StatusNotFound)
+	e.admin.do("POST", url+"/release", map[string]any{"position": 1}, http.StatusNotFound)
+}
