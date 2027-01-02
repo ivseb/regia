@@ -343,3 +343,26 @@ func TestAutomaticGateOnRunningProject(t *testing.T) {
 		t.Fatalf("«Controlla ora» apre il cancello respinto: %v", p)
 	}
 }
+
+// Un cancello solo prima dello sviluppo: i documenti delle fasi senza cancello li controlla lui, e si apre quando sono
+// a posto anche se la sua fase non ne chiede di propri.
+func TestAutomaticGateCountsEarlierPhases(t *testing.T) {
+	e := newAutoGateEnv(t, map[string]any{"key": "analysis", "name": "Analisi dei requisiti", "phase": "Analisi", "author_role": "business_owner",
+		"reviewer_role": "project_manager", "approver_role": "sponsor"})
+	// Il modello di piano di quest'organizzazione non vuole un cancello sulla prima fase.
+	if _, err := needDB(t).Owner.Exec(context.Background(), `update plan_phases set gate_enabled = false where id::text = $1`, e.phases["Analisi"]); err != nil {
+		t.Fatal(err)
+	}
+	e.setRules(automatic)
+	if w := e.waits("Disegno"); w != "documents" {
+		t.Fatalf("il cancello aspetta il documento della fase prima: %q", w)
+	}
+	e.approve("analysis")
+	if reason, n := e.opened("Disegno"); reason != "documents" || n != 1 || e.phase("Disegno")["gate_status"] != "approved" {
+		t.Fatalf("approvato il documento della fase prima il cancello si apre da solo: %q, %d", reason, n)
+	}
+	// Quel documento è già stato controllato: il cancello dopo non lo conta.
+	if w := e.waits("Sviluppo"); w != "check" {
+		t.Fatalf("il cancello dopo guarda solo ciò che viene dopo il precedente: %q", w)
+	}
+}

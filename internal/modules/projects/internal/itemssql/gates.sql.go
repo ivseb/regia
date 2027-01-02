@@ -110,7 +110,11 @@ func (q *Queries) CloseGate(ctx context.Context, arg CloseGateParams) (CloseGate
 
 const closedGates = `-- name: ClosedGates :many
 select ph.id::text as id, ph.name, ph.gate_status, coalesce(ph.gate_context, ph.name)::text as gate_context,
-  exists (select 1 from ext_deliverable d where d.plan_phase_id = ph.id and d.internal and d.status <> 'cancelled' and not d.no_longer_required)::boolean as has_documents,
+  exists (select 1 from ext_deliverable d join plan_phases dp on dp.tenant_id = d.tenant_id and dp.id = d.plan_phase_id
+    where dp.project_id = ph.project_id and (dp.ordinal, dp.created_at) <= (ph.ordinal, ph.created_at)
+      and not exists (select 1 from plan_phases g where g.project_id = ph.project_id and g.gate_enabled
+        and (g.ordinal, g.created_at) >= (dp.ordinal, dp.created_at) and (g.ordinal, g.created_at) < (ph.ordinal, ph.created_at))
+      and d.internal and d.status <> 'cancelled' and not d.no_longer_required)::boolean as has_documents,
   coalesce(w.items, 0)::int as items, coalesce(w.open_items, 0)::int as open_items
 from plan_phases ph
 left join lateral (select count(*) as items, count(*) filter (where coalesce(o.category, '') not in ('done', 'cancelled')) as open_items
@@ -132,7 +136,8 @@ type ClosedGatesRow struct {
 }
 
 // I cancelli accesi e non ancora approvati del progetto, in ordine. has_documents: il piano documentale chiede
-// qualcosa in questa fase; items e open_items: work package e milestone della fase, e quanti non sono conclusi.
+// qualcosa in questa fase o in quelle prima, fino al cancello precedente (una fase senza cancello si controlla con il
+// primo che viene dopo); items e open_items: work package e milestone della fase, e quanti non sono conclusi.
 func (q *Queries) ClosedGates(ctx context.Context, projectID string) ([]ClosedGatesRow, error) {
 	rows, err := q.db.Query(ctx, closedGates, projectID)
 	if err != nil {

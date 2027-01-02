@@ -22,8 +22,9 @@ import (
 // la loro approvazione. Un cancello così non si chiede: si apre da solo quando i cancelli prima sono approvati e
 // non manca nessuno dei documenti richiesti fino a quella fase.
 //
-// Una fase a cui il piano documentale non chiede niente non ha un momento in cui «è a posto»: il suo cancello si
-// apre quando il lavoro della fase è concluso. Se non ha nemmeno del lavoro, non si apre da solo (un progetto
+// Contano anche i documenti delle fasi senza cancello che vengono prima: li controlla il primo cancello dopo di loro.
+// Se fino al cancello precedente il piano documentale non chiede niente, non c'è un momento in cui la fase «è a posto»:
+// il cancello si apre quando il lavoro della fase è concluso. Se non ha nemmeno del lavoro, non si apre da solo (un progetto
 // appena nato si ritroverebbe i cancelli già aperti, prima di avere un piano): lo apre chi pianifica con
 // «Controlla ora».
 //
