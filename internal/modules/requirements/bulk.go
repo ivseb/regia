@@ -3,6 +3,7 @@ package requirements
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 
@@ -161,7 +162,7 @@ func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			return nil, err
 		}
 	case "ready":
-		if err := s.bulkReady(ctx, tx, actor, in, run, sel); err != nil {
+		if err := s.bulkReady(ctx, tx, actor, in, run, el, sel); err != nil {
 			return nil, err
 		}
 	case "verify":
@@ -177,7 +178,7 @@ func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		reqs[l.Requirement] = true
 	}
 	res.Counts["requirements"] = len(reqs)
-	res.Message = i18n.T(run.lang, bulkMessages[in.Action]+boolWord(in.DryRun), i18n.P{"done": len(res.Done), "skipped": len(res.Skipped)})
+	res.Message = bulkMessage(run.lang, in.Action, in.DryRun, len(res.Done), len(res.Skipped))
 	if !in.DryRun && len(res.Done) > 0 {
 		if err := audited(ctx, tx, actor, "requirement.bulk_"+in.Action, "element", el.ID, bulkAudit{Done: len(res.Done), Skipped: len(res.Skipped), Note: in.Note}); err != nil {
 			return nil, err
@@ -191,6 +192,15 @@ func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 
 // bulkMessages è la frase dell'esito di ogni azione («requirements.bulk.verify» è della verifica da un test).
 var bulkMessages = map[string]string{"accept": "requirements.bulk.accept", "ready": "requirements.bulk.ready", "verify": "requirements.bulk.confirm"}
+
+// bulkMessage è la frase dell'esito; ciò che resta fuori si nomina solo se c'è.
+func bulkMessage(lang, action string, dry bool, done, skipped int) string {
+	out := i18n.T(lang, bulkMessages[action]+boolWord(dry), i18n.P{"done": done})
+	if skipped > 0 {
+		out += i18n.T(lang, "requirements.bulk.left"+boolWord(dry), i18n.P{"skipped": skipped})
+	}
+	return out
+}
 
 // bulkRun tiene l'esito in costruzione di un'azione in blocco, con la lingua dei motivi e le righe escluse dalla persona.
 type bulkRun struct {
@@ -387,7 +397,7 @@ func (s *Service) transitionAccepted(ctx context.Context, tx pgx.Tx, actor engin
 }
 
 // bulkReady porta a «da verificare» le celle aperte di cui la persona è responsabile o realizzatrice; in anteprima conta soltanto.
-func (s *Service) bulkReady(ctx context.Context, tx pgx.Tx, actor engine.Actor, in BulkActionInput, run *bulkRun, sel []cellRow) error {
+func (s *Service) bulkReady(ctx context.Context, tx pgx.Tx, actor engine.Actor, in BulkActionInput, run *bulkRun, el *engine.Element, sel []cellRow) error {
 	today := s.today()
 	var err error
 	owners := map[string]bool{}
@@ -440,14 +450,16 @@ func (s *Service) bulkReady(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 		run.res.Done = append(run.res.Done, run.line(r, "", ""))
 	}
-	if !in.DryRun {
-		for id := range touched {
-			if err := s.syncPhase(ctx, tx, actor, id); err != nil {
-				return err
-			}
+	if len(touched) == 0 {
+		return nil
+	}
+	ids := slices.Sorted(maps.Keys(touched))
+	for _, id := range ids {
+		if err := s.syncPhase(ctx, tx, actor, id); err != nil {
+			return err
 		}
 	}
-	return nil
+	return notifyBulk(ctx, tx, actor, el, RoleVerifier, ids, nil, bulkNotice{Event: "bulk_ready", Count: len(ids)})
 }
 
 func boolWord(dry bool) string {
@@ -486,12 +498,14 @@ func (s *Service) acceptState(ctx context.Context, tx pgx.Tx, actor engine.Actor
 
 func init() {
 	i18n.Register(map[string]i18n.Msg{
-		"requirements.bulk.accept":                       {It: "{done} requisiti accettati, {skipped} lasciati fuori", En: "{done} requirements accepted, {skipped} left out"},
-		"requirements.bulk.accept.preview":               {It: "Accetta {done} requisiti; {skipped} restano fuori", En: "Accepts {done} requirements; {skipped} stay out"},
-		"requirements.bulk.ready":                        {It: "{done} celle segnate come realizzate, {skipped} lasciate fuori", En: "{done} cells marked as implemented, {skipped} left out"},
-		"requirements.bulk.ready.preview":                {It: "Segna come realizzate {done} celle; {skipped} restano fuori", En: "Marks {done} cells as implemented; {skipped} stay out"},
-		"requirements.bulk.confirm":                      {It: "{done} verifiche registrate, {skipped} lasciate fuori", En: "{done} verifications recorded, {skipped} left out"},
-		"requirements.bulk.confirm.preview":              {It: "Registra {done} verifiche; {skipped} restano fuori", En: "Records {done} verifications; {skipped} stay out"},
+		"requirements.bulk.accept":                       {It: "{done} requisiti accettati", En: "{done} requirements accepted"},
+		"requirements.bulk.accept.preview":               {It: "Accetta {done} requisiti", En: "Accepts {done} requirements"},
+		"requirements.bulk.ready":                        {It: "{done} requisiti segnati come realizzati", En: "{done} requirements marked as implemented"},
+		"requirements.bulk.ready.preview":                {It: "Segna come realizzati {done} requisiti", En: "Marks {done} requirements as implemented"},
+		"requirements.bulk.confirm":                      {It: "{done} verifiche registrate", En: "{done} verifications recorded"},
+		"requirements.bulk.confirm.preview":              {It: "Registra {done} verifiche", En: "Records {done} verifications"},
+		"requirements.bulk.left":                         {It: "; fuori: {skipped}", En: "; left out: {skipped}"},
+		"requirements.bulk.left.preview":                 {It: "; restano fuori: {skipped}", En: "; staying out: {skipped}"},
 		"requirements.bulk.reason.needs_test":            {It: "lo chiude l'esito di un test di sicurezza", En: "the outcome of a security test closes it"},
 		"requirements.bulk.reason.needs_check":           {It: "lo chiude il controllo automatico delle pipeline", En: "the automatic check of the pipelines closes it"},
 		"requirements.bulk.reason.excluded":              {It: "esclusa da te", En: "excluded by you"},

@@ -136,6 +136,13 @@ func TestRequirementsBulkVerify(t *testing.T) {
 	}
 	e.bulk(e.pm, map[string]any{"action": "accept"}, http.StatusOK)
 	e.bulk(e.pm, map[string]any{"action": "ready"}, http.StatusOK)
+	for who, want := range map[*user]int{e.ver: 1, e.out: 0, e.pm: 0} {
+		var told int
+		if err := testDB.Owner.QueryRow(context.Background(), `select count(*) from notifications where member_id::text = $1 and payload->>'event' = 'bulk_ready'`,
+			who.member).Scan(&told); err != nil || told != want {
+			t.Fatalf("un avviso solo, e solo a chi verifica: %d, attesi %d (%v)", told, want, err)
+		}
+	}
 	if c := e.counts(e.ver, ""); c != [3]int64{0, 0, 4} {
 		t.Fatalf("due requisiti su due parti: %v", c)
 	}

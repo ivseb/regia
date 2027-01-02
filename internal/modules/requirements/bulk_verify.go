@@ -163,12 +163,18 @@ func recordBulkVerifyByAdmin(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 
 // notifyBulkVerified avvisa una volta sola ogni persona che realizza i requisiti verificati, invece di una per cella.
 func notifyBulkVerified(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, rows []cellRow, requirementIDs []string) error {
-	var members, groups []string
+	var members []string
 	for _, r := range rows {
 		members = append(members, sqlval.Deref(r.ImplementedByID))
 	}
+	return notifyBulk(ctx, tx, actor, el, RoleOwner, requirementIDs, members, bulkNotice{Event: "bulk_verified", Count: len(requirementIDs)})
+}
+
+// notifyBulk avvisa, con un avviso solo su el, chi ha il ruolo su almeno uno dei requisiti e le persone in più.
+func notifyBulk(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, role string, requirementIDs, members []string, what bulkNotice) error {
+	var groups []string
 	for _, id := range requirementIDs {
-		hs, err := holdersOf(ctx, tx, []string{RoleOwner}, id)
+		hs, err := holdersOf(ctx, tx, []string{role}, id)
 		if err != nil {
 			return err
 		}
@@ -177,6 +183,6 @@ func notifyBulkVerified(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *
 		}
 	}
 	_, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindRequirement, ElementID: el.ID, ActorID: actor.MemberID,
-		Members: members, Groups: groups}, bulkVerifiedNotice{Event: "bulk_verified", Count: len(requirementIDs)})
+		Members: members, Groups: groups}, what)
 	return err
 }

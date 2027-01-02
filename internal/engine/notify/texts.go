@@ -123,6 +123,7 @@ func textsRequirements() map[string]i18n.Msg {
 		"notify.requirement.assigned":           {It: "Nuovo requisito da realizzare: {key}", En: "New requirement to implement: {key}"},
 		"notify.requirement.to_verify":          {It: "{key} è pronto per la verifica ({application})", En: "{key} is ready for verification ({application})"},
 		"notify.requirement.verified":           {It: "{key} è stato verificato ({impact})", En: "{key} was verified ({impact})"},
+		"notify.requirement.bulk_ready":         {It: "Requisiti realizzati su {key}: {count}. Verifica quelli che spettano a te", En: "Requirements implemented on {key}: {count}. Verify the ones that are up to you"},
 		"notify.requirement.bulk_verified":      {It: "Requisiti verificati su {key}: {count}", En: "Requirements verified on {key}: {count}"},
 		"notify.requirement.rejected":           {It: "Verifica non superata: {key} ({impact})", En: "Verification failed: {key} ({impact})"},
 		"notify.requirement.exception_approved": {It: "Deroga {exception} approvata per {requirement}", En: "Waiver {exception} approved for {requirement}"},

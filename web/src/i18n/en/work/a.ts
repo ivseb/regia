@@ -225,6 +225,10 @@ export default {
   "work.notifications.requirement.exception_expired":
     "<d>Waiver expired:</d> {requirement} needs to be implemented again",
   "work.notifications.requirement.exception_revoked": "Waiver revoked: {requirement} needs to be implemented again",
+  "work.notifications.requirement.bulk_ready": {
+    one: "{count} requirement of {key} was implemented{by}: verify it, if it is up to you",
+    other: "{count} requirements of {key} were implemented{by}: verify the ones that are up to you",
+  },
   "work.notifications.requirement.bulk_verified": {
     one: "{count} requirement of {key} was verified{by}",
     other: "{count} requirements of {key} were verified{by}",

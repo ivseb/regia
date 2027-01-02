@@ -51,6 +51,8 @@ export function requirementNotice({ p, event, message }: NotificationText) {
       return message(`requirement.${event}`, { requirement: str(p.requirement) });
     case "to_verify":
       return message("requirement.to_verify", { application: str(p.application) });
+    case "bulk_ready":
+      return message("requirement.bulk_ready", { count: Number(p.count) || 0 });
     case "bulk_verified":
       return message("requirement.bulk_verified", { count: Number(p.count) || 0 });
     case "verified":

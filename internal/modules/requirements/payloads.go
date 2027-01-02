@@ -102,8 +102,9 @@ type verifiedNotice struct {
 	Impact string `json:"impact"`
 }
 
-// bulkVerifiedNotice: l'avviso a chi realizza, dopo una verifica in blocco: uno solo, con il numero di requisiti.
-type bulkVerifiedNotice struct {
+// bulkNotice: l'avviso dopo un'azione in blocco, a chi verifica (bulk_ready) o a chi realizza (bulk_verified): uno
+// solo, con il numero di requisiti.
+type bulkNotice struct {
 	Event string `json:"event"`
 	Count int    `json:"count"`
 }
