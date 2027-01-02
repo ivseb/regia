@@ -7,6 +7,7 @@ import {
   filterRows,
   graphRows,
   groupRows,
+  groupsInPage,
   orderRows,
   searchRows,
   type CatalogRow,
@@ -123,6 +124,17 @@ test("a shared application is in every asset group; the ones without a group com
       ["None", ["app", "hidden", "portal"]],
     ],
   );
+});
+
+test("a group split between two pages keeps its own total", () => {
+  const groups = groupRows(filterRows(catalog(), "", TODAY), "asset", "None");
+  const page = (start: number) => groupsInPage(groups, start, 4).map((g) => [g.name, ids(g.rows), g.total]);
+  assert.deepEqual(page(0), [
+    ["Channels", ["archive"], 1],
+    ["Claims asset", ["archive", "claims"], 2],
+    ["None", ["portal"], 3],
+  ]);
+  assert.deepEqual(page(4), [["None", ["app", "hidden"], 3]]);
 });
 
 test("the most important come first, then the most used on request", () => {

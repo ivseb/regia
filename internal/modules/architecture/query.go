@@ -39,3 +39,12 @@ func registerQueryFields(eng *engine.Service) {
 		Source: `select element_id, request_id as v from ext_impact`,
 	})
 }
+
+// ApplicationQuery dice quali applicazioni leggere: il testo cerca nel nome, nel codice e nella chiave; con Details anche
+// in che cosa fa e nel team. Limit 0 = tutte.
+type ApplicationQuery struct {
+	Q             string
+	Details       bool
+	IDs           []string
+	Limit, Offset int
+}

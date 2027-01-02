@@ -47,7 +47,7 @@ export function CatalogTable({ groups }: { groups: RowGroupList[] }) {
                     g.name
                   )}{" "}
                   <span className="text-[12.5px] font-normal text-muted">
-                    {t("ea.catalog.count", { count: g.rows.length })}
+                    {t("ea.catalog.count", { count: g.total })}
                   </span>
                 </th>
               </tr>

@@ -15,7 +15,8 @@ left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 left join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
 left join elements je on je.tenant_id = a.tenant_id and je.id = a.joined_into and je.deleted_at is null and (je.confidential_root_id is null or conf_viewer_ok(je.confidential_root_id))
 where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-and (sqlc.arg(q)::text = '' or e.title ilike '%' || sqlc.arg(q)::text || '%' or a.code ilike sqlc.arg(q)::text || '%' or (e.ref) ilike sqlc.arg(q)::text)
+and (sqlc.arg(q)::text = '' or e.title ilike '%' || sqlc.arg(q)::text || '%' or a.code ilike sqlc.arg(q)::text || '%' or (e.ref) ilike sqlc.arg(q)::text
+     or sqlc.arg(details)::bool and (e.body_text ilike '%' || sqlc.arg(q)::text || '%' or t.name ilike '%' || sqlc.arg(q)::text || '%'))
 and (cardinality(sqlc.arg(ids)::text[]) = 0 or e.id::text = any(sqlc.arg(ids)::text[]))
 order by e.title, e.id limit nullif(sqlc.arg(row_limit)::int, 0) offset sqlc.arg(row_offset)::bigint;
 

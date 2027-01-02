@@ -150,7 +150,7 @@ func (s *Server) eaUpdateRelationType(w http.ResponseWriter, r *http.Request, p 
 	})
 }
 
-// eaRelations elenca le relazioni tra elementi, filtrabili per categoria, elemento e testo.
+// eaRelations elenca le relazioni tra elementi, filtrabili per categoria, elemento e testo; `scope` dà solo quelle fra applicazioni, asset e capability (`architecture`) o solo le altre (`work`).
 // L'elenco è paginato (al più 5000 voci) e indica con `more` se ce ne sono altre.
 func (s *Server) eaRelations(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
@@ -159,7 +159,8 @@ func (s *Server) eaRelations(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		if limit == 0 || limit > 5000 {
 			limit = 5000
 		}
-		items, err := s.Architecture.RelationsPage(r.Context(), tx, shared.ActorOf(r, p), q.Get("category"), q.Get("element"), r.URL.Query().Get("q"), limit+1, offset)
+		items, err := s.Architecture.RelationsPage(r.Context(), tx, shared.ActorOf(r, p), architecture.RelationQuery{
+			Category: q.Get("category"), Element: q.Get("element"), Text: q.Get("q"), Scope: q.Get("scope"), Limit: limit + 1, Offset: offset})
 		more := len(items) > limit
 		if more {
 			items = items[:limit]

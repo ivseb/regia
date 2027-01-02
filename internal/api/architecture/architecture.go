@@ -150,7 +150,10 @@ func (s *Server) listApplications(w http.ResponseWriter, r *http.Request, p *aut
 			fetch++
 		}
 		_, offset := shared.PageParams(r)
-		items, err := s.Architecture.ApplicationsPage(r.Context(), tx, q, fetch, ids, offset)
+		// Chi usa solo il portale non legge team e descrizione: non deve poterli indovinare cercandoli.
+		details := r.URL.Query().Get("details") == "true" && !shared.PortalOnly(p)
+		items, err := s.Architecture.ApplicationsPage(r.Context(), tx, architecture.ApplicationQuery{
+			Q: shared.LikeEscape(q), Details: details, IDs: ids, Limit: fetch, Offset: offset})
 		more := limit > 0 && len(items) > limit
 		if more {
 			items = items[:limit]

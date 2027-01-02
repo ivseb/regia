@@ -79,6 +79,11 @@ export function Quality() {
                 </b>
               </div>
               {slice.controls}
+              {items.length === 0 && (
+                <p role="status" className="m-0 text-muted">
+                  {t(search.trim() || filter !== "all" ? "scale.empty" : "ea.coverage.noIssues")}
+                </p>
+              )}
               <div className="max-h-80 divide-y divide-hair overflow-auto">
                 {slice.items.map(({ n, ...r }) => (
                   <div className="flex flex-wrap items-center gap-2 py-2" key={n.id}>
@@ -141,6 +146,11 @@ export function Matrix({ list, pick }: { list: Capability[]; pick: (id: string) 
         </b>
       </div>
       {slice.controls}
+      {rows.length === 0 && (
+        <p role="status" className="m-0 text-muted">
+          {t("scale.empty")}
+        </p>
+      )}
       <div className="max-h-96 divide-y divide-hair overflow-auto">
         {slice.items.map((c) => (
           <div key={c.id} className="grid gap-1 py-2 md:grid-cols-3">

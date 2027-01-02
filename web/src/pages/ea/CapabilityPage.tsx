@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
 import { useMe } from "../../shell";
 import { CatalogId } from "./catalogId";
+import { capabilityMatches } from "./capabilityModel";
 import { CRITICALITY, Criticality, ErrorNote, SectionTitle, useSingleSubmission } from "../../components/ui";
 import { useCriticalityLabels } from "../../lib/criticality";
 import { TIME, canWriteEA, eaApi, type Capability } from "../../api/eaApi";
@@ -92,11 +93,7 @@ export function CapabilityPage() {
   }, [children, dupMin]);
   const [query, filter] = useState("");
   const term = query.trim().toLowerCase();
-  const matches = term
-    ? list.filter((c) =>
-        [c.key, c.name, c.code, ...c.path, ...c.applications.map((a) => a.code)].join(" ").toLowerCase().includes(term),
-      )
-    : (children.get("") ?? []);
+  const matches = term ? list.filter((c) => capabilityMatches(c, term)) : (children.get("") ?? []);
   const slice = usePages(matches, term, 24);
   const empty = !!caps.data && list.length === 0;
   const sel = list.find((c) => c.id === selected);

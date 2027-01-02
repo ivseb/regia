@@ -26,6 +26,8 @@ left join ext_capability tc on tc.tenant_id = te.tenant_id and tc.element_id = t
 where rt.ea_category is not null and (sqlc.arg(category)::text = '' or rt.ea_category = sqlc.arg(category)::text)
   and (sqlc.arg(element_id)::text = '' or r.source_id::text = sqlc.arg(element_id)::text or r.target_id::text = sqlc.arg(element_id)::text)
   and (sqlc.arg(filter)::text = '' or strpos(lower(concat_ws(' ',se.title,se.ref,sa.code,sc.code,rt.outward_name,te.title,te.ref,ta.code,tc.code,r.attrs::text)),lower(sqlc.arg(filter)::text))>0)
+  and (sqlc.arg(scope)::text = '' or (sqlc.arg(scope)::text = 'architecture') =
+       (st.key in ('application', 'logical_asset', 'capability') and tt.key in ('application', 'logical_asset', 'capability')))
 order by se.title,rt.outward_name,te.title,r.id limit sqlc.arg(row_limit) offset sqlc.arg(row_offset);
 
 -- name: RelationByID :many

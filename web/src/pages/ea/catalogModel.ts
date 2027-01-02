@@ -138,15 +138,16 @@ export function orderRows(rows: CatalogRow[], order: RowOrder): CatalogRow[] {
   );
 }
 
-export type RowGroupList = { name: string; asset?: AssetRef; rows: CatalogRow[] };
+/** total: quante applicazioni ha il gruppo, anche quando rows ne porta solo una parte. */
+export type RowGroupList = { name: string; asset?: AssetRef; rows: CatalogRow[]; total: number };
 
 /** I gruppi in ordine alfabetico, con in fondo chi non ne ha uno. Un'applicazione sta in tutti i suoi gruppi. */
 export function groupRows(rows: CatalogRow[], by: RowGroup, none: string): RowGroupList[] {
-  if (by === "none") return [{ name: "", rows }];
+  if (by === "none") return [{ name: "", rows, total: rows.length }];
   const groups = new Map<string, RowGroupList>();
-  const missing: RowGroupList = { name: none, rows: [] };
+  const missing: RowGroupList = { name: none, rows: [], total: 0 };
   const add = (id: string, name: string, row: CatalogRow, asset?: AssetRef) => {
-    const g = groups.get(id) ?? { name, asset, rows: [] };
+    const g = groups.get(id) ?? { name, asset, rows: [], total: 0 };
     g.rows.push(row);
     groups.set(id, g);
   };
@@ -158,5 +159,16 @@ export function groupRows(rows: CatalogRow[], by: RowGroup, none: string): RowGr
     else missing.rows.push(r);
   }
   const list = [...groups.values()].sort((a, b) => a.name.localeCompare(b.name));
-  return missing.rows.length ? [...list, missing] : list;
+  const all = missing.rows.length ? [...list, missing] : list;
+  return all.map((g) => ({ ...g, total: g.rows.length }));
+}
+
+/** I gruppi di una pagina: le righe da `start` contando un gruppo dopo l'altro; un gruppo a cavallo tiene il suo totale. */
+export function groupsInPage(groups: RowGroupList[], start: number, size: number): RowGroupList[] {
+  let before = 0;
+  return groups.flatMap((g) => {
+    const rows = g.rows.slice(Math.max(0, start - before), Math.max(0, start + size - before));
+    before += g.rows.length;
+    return rows.length ? [{ ...g, rows }] : [];
+  });
 }

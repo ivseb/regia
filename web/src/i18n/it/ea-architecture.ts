@@ -26,6 +26,7 @@ export default {
   "ea.coverage.matrix": "Matrice delle responsabilità e della copertura diretta",
   "ea.coverage.find": "Cerca sistema o team",
   "ea.coverage.allIssues": "Tutti i controlli",
+  "ea.coverage.noIssues": "Nessun dato mancante: niente da sistemare.",
   "ea.coverage.qualityHelp":
     "Verifica le applicazioni attive nel tuo perimetro. Una relazione assente dal catalogo potrebbe ancora esistere. I conteggi considerano i collegamenti diretti.",
   "ea.coverage.quality": "Controlla i dati del catalogo",
@@ -354,6 +355,7 @@ export default {
   "ea.map.critAtLeast": "{name} o più",
   "ea.map.doraOnly": "solo funzioni critiche (DORA)",
   "ea.map.find": "Trova",
+  "ea.map.noneShown": "Niente da mostrare con questi filtri.",
   "ea.map.findPlaceholder": "nome, chiave o codice, poi Invio",
   "ea.map.layout": "Disposizione",
   "ea.map.layoutForce": "a forze",

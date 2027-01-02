@@ -81,7 +81,8 @@ export function useFilteredPages<T>(
             onChange={(e) => setWord(e.target.value)}
           />
           {paged.controls}
-          {!found.length && (
+          {/* Senza righe già prima della ricerca la frase è di chi chiama: sa quale altro filtro le ha tolte. */}
+          {rows.length > 0 && !found.length && (
             <p role="status" className="m-0 text-muted">
               {t("scale.empty")}
             </p>

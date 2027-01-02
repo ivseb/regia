@@ -185,13 +185,15 @@ left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 left join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
 left join elements je on je.tenant_id = a.tenant_id and je.id = a.joined_into and je.deleted_at is null and (je.confidential_root_id is null or conf_viewer_ok(je.confidential_root_id))
 where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-and ($1::text = '' or e.title ilike '%' || $1::text || '%' or a.code ilike $1::text || '%' or (e.ref) ilike $1::text)
-and (cardinality($2::text[]) = 0 or e.id::text = any($2::text[]))
-order by e.title, e.id limit nullif($4::int, 0) offset $3::bigint
+and ($1::text = '' or e.title ilike '%' || $1::text || '%' or a.code ilike $1::text || '%' or (e.ref) ilike $1::text
+     or $2::bool and (e.body_text ilike '%' || $1::text || '%' or t.name ilike '%' || $1::text || '%'))
+and (cardinality($3::text[]) = 0 or e.id::text = any($3::text[]))
+order by e.title, e.id limit nullif($5::int, 0) offset $4::bigint
 `
 
 type ApplicationsPageParams struct {
 	Q         string
+	Details   bool
 	Ids       []string
 	RowOffset int64
 	RowLimit  int32
@@ -223,6 +225,7 @@ type ApplicationsPageRow struct {
 func (q *Queries) ApplicationsPage(ctx context.Context, arg ApplicationsPageParams) ([]ApplicationsPageRow, error) {
 	rows, err := q.db.Query(ctx, applicationsPage,
 		arg.Q,
+		arg.Details,
 		arg.Ids,
 		arg.RowOffset,
 		arg.RowLimit,

@@ -19,6 +19,7 @@ export default {
   "ea.landscape.color": "Colora per",
   "ea.landscape.filters": "Filtri",
   "ea.landscape.filtersOn": { one: "Filtri: {count} attivo", other: "Filtri: {count} attivi" },
+  "ea.landscape.noneShown": "Nessuna applicazione con questi filtri.",
   "ea.landscape.filtersOff": "Togli i filtri",
   "ea.landscape.fit": "Vedi tutto",
   "ea.landscape.fullOn": "Schermo intero",

@@ -5,6 +5,7 @@ import type it from "../it/ea-catalog";
 export default {
   "ea.catalog.application": "Application",
   "ea.catalog.searchHint": "Name, what it does, technology, team or person",
+  "ea.catalog.searchHintVisible": "Name, code, what it does or team",
   "ea.catalog.groupBy": "Group by",
   "ea.catalog.first": "First",
   "ea.catalog.noMatch": "No application matches these filters.",

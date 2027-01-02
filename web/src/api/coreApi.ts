@@ -1,5 +1,5 @@
 import { readMe } from "./authApi";
-import { call, q } from "../http";
+import { call, q, queryString } from "../http";
 import { type Me } from "./sessionTypes";
 import { type TypeInfo, type Element, type DemandColumn, type ElementDetail, type DemandView } from "./elementTypes";
 import { type Activity, type NewRequest, type InboxItem, type Member, type OrgUnit } from "./requestTypes";
@@ -99,6 +99,12 @@ export const api = {
     call<{ items: Application[]; more?: boolean }>(
       "GET",
       `/architecture/applications?q=${q(search)}` + (limit ? "&limit=" + limit + "&offset=" + offset : ""),
+    ),
+  /** Le applicazioni per la pagina che le elenca: il testo cerca anche in che cosa fanno e nel team. */
+  applicationsCatalog: (search: string, page: number, size = 25) =>
+    call<{ items: Application[]; more?: boolean }>(
+      "GET",
+      `/architecture/applications${queryString({ q: search, details: true, limit: size, offset: page * size })}`,
     ),
   updateApplication: (id: string, in_: ApplicationInput) =>
     call<Application>("PATCH", `/architecture/applications/${q(id)}`, in_),

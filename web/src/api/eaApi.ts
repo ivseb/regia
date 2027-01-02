@@ -2,6 +2,7 @@
 // capability, dipendenze tipizzate, grafo e analisi d'impatto, ciclo di vita,
 // razionalizzazione, diagrammi, import ed export del catalogo esteso.
 import { call, q } from "./";
+import { queryString } from "../http";
 import { tr } from "../i18n/core";
 
 const B = "/architecture";
@@ -385,11 +386,11 @@ export const eaApi = {
   createRelationType: (t: RelationTypeInput) => call<RelationType>("POST", `${B}/relation-types`, t),
   updateRelationType: (key: string, t: RelationTypeInput) =>
     call<RelationType>("PATCH", `${B}/relation-types/${q(key)}`, t),
-  relations: (category = "", element = "", filter = "", offset = 0, limit = 0) =>
-    call<{ items: Relation[]; more?: boolean }>(
+  /** scope: architecture = solo fra applicazioni, asset logici e capability; work = quelle che toccano oggetti di lavoro. */
+  dependencies: (scope: "architecture" | "work", filter: string, page: number, size = 25) =>
+    call<{ items: Relation[]; more: boolean }>(
       "GET",
-      `${B}/relations?category=${q(category)}&element=${q(element)}` +
-        (limit ? `&q=${q(filter)}&offset=${offset}&limit=${limit}` : ""),
+      `${B}/relations${queryString({ category: "dependency", scope, q: filter, offset: page * size, limit: size })}`,
     ),
   createRelation: (type: string, source: string, target: string, attrs: Record<string, unknown> = {}) =>
     call<Relation>("POST", `${B}/relations`, { type, source, target, attrs }),

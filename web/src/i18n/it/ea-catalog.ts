@@ -4,6 +4,7 @@ import type { Source } from "../types";
 export default {
   "ea.catalog.application": "Applicazione",
   "ea.catalog.searchHint": "Nome, che cosa fa, tecnologia, team o persona",
+  "ea.catalog.searchHintVisible": "Nome, codice, che cosa fa o team",
   "ea.catalog.groupBy": "Raggruppa per",
   "ea.catalog.first": "Prima",
   "ea.catalog.noMatch": "Nessuna applicazione con questi filtri.",

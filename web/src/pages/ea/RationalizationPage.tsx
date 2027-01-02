@@ -277,7 +277,7 @@ function TimeTable({ apps, canWrite }: { apps: RatApp[]; canWrite: boolean }) {
   const t = useT();
   const [filter, setFilter] = useState("");
   const shown = apps.filter((a) => !filter || (filter === "none" ? !a.time : a.time === filter));
-  const slice = useFilteredPages(shown, (a) => [a.name, a.key, a.code, a.team], 25, -1, filter);
+  const slice = useFilteredPages(shown, (a) => [a.name, a.key, a.code, a.team]);
   return (
     <section className="flex flex-col gap-2" id="valutazione-time">
       {slice.controls}
@@ -327,6 +327,13 @@ function TimeTable({ apps, canWrite }: { apps: RatApp[]; canWrite: boolean }) {
             </tr>
           </thead>
           <tbody>
+            {shown.length === 0 && (
+              <tr>
+                <td colSpan={6} className="py-3 text-muted">
+                  {t("scale.empty")}
+                </td>
+              </tr>
+            )}
             {slice.items.map((a) => (
               <TimeRow key={a.id} app={a} canWrite={canWrite} />
             ))}

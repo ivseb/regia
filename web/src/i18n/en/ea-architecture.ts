@@ -25,6 +25,7 @@ export default {
   "ea.coverage.matrix": "Ownership and direct coverage matrix",
   "ea.coverage.find": "Find a system or team",
   "ea.coverage.allIssues": "All checks",
+  "ea.coverage.noIssues": "No missing data: nothing to fix.",
   "ea.coverage.qualityHelp":
     "Check active applications in your scope. A link absent from the catalog may still exist. Counts use direct links.",
   "ea.coverage.quality": "Check catalog data",
@@ -348,6 +349,7 @@ export default {
   "ea.map.critAtLeast": "{name} or higher",
   "ea.map.doraOnly": "critical functions only (DORA)",
   "ea.map.find": "Find",
+  "ea.map.noneShown": "Nothing to show with these filters.",
   "ea.map.findPlaceholder": "name, key, or code, then Enter",
   "ea.map.layout": "Layout",
   "ea.map.layoutForce": "force-directed",

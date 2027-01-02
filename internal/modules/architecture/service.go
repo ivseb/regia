@@ -281,16 +281,16 @@ func (s *Service) Applications(ctx context.Context, tx pgx.Tx, q string) ([]Appl
 // ApplicationsSearch: come Applications, con massimo di righe (0 = tutte) e restrizione a certi
 // identificativi (per leggere i nomi delle voci già scelte in un selettore).
 func (s *Service) ApplicationsSearch(ctx context.Context, tx pgx.Tx, q string, limit int, ids []string) ([]Application, error) {
-	return s.ApplicationsPage(ctx, tx, q, limit, ids, 0)
+	return s.ApplicationsPage(ctx, tx, ApplicationQuery{Q: q, IDs: ids, Limit: limit})
 }
 
 // ApplicationsPage è ApplicationsSearch con la paginazione: offset negativo vale 0.
-func (s *Service) ApplicationsPage(ctx context.Context, tx pgx.Tx, q string, limit int, ids []string, offset int) ([]Application, error) {
-	if ids == nil {
-		ids = []string{} // NULL escluderebbe ogni riga
+func (s *Service) ApplicationsPage(ctx context.Context, tx pgx.Tx, f ApplicationQuery) ([]Application, error) {
+	if f.IDs == nil {
+		f.IDs = []string{} // NULL escluderebbe ogni riga
 	}
-	rows, err := archsql.New(tx).ApplicationsPage(ctx, archsql.ApplicationsPageParams{Q: strings.TrimSpace(q), Ids: ids,
-		RowLimit: int32(limit), RowOffset: int64(max(0, offset))})
+	rows, err := archsql.New(tx).ApplicationsPage(ctx, archsql.ApplicationsPageParams{Q: strings.TrimSpace(f.Q), Details: f.Details, Ids: f.IDs,
+		RowLimit: int32(f.Limit), RowOffset: int64(max(0, f.Offset))})
 	if err != nil {
 		return nil, err
 	}

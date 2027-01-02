@@ -30,13 +30,14 @@ import {
   type MapExternal,
 } from "./landscapeModel";
 import { LandscapePanel } from "./LandscapePanel";
+import { CRIT_RANK } from "./mapFilters";
+import { NothingShown } from "./NothingShown";
 import { LandscapeToolbar, NO_FILTERS, type MapFilters } from "./LandscapeToolbar";
 import type { Tone } from "./landscapeTone";
 import { useBoxPlaces } from "./useBoxPlaces";
 
 /** Sotto questo ingrandimento i nomi delle schede non si leggono. */
 const UNREADABLE = 0.4;
-const CRIT_RANK: Record<string, number> = { low: 1, medium: 2, high: 3, critical: 4 };
 
 export function Landscape({ graph, focus, stop }: { graph: Graph; focus?: string; stop?: boolean }) {
   const t = useT();
@@ -229,6 +230,9 @@ export function Landscape({ graph, focus, stop }: { graph: Graph; focus?: string
         <div
           className={`relative min-w-0 shrink-0 lg:h-full lg:flex-1 lg:shrink lg:min-h-0 ${selected ? "h-[44vh] min-h-[280px]" : "h-[60vh] min-h-[340px]"}`}
         >
+          {narrowed && drawn.length === 0 && (
+            <NothingShown text={t("ea.landscape.noneShown")} onClear={() => setFilters(NO_FILTERS)} />
+          )}
           <svg
             ref={vp.svgRef}
             className="absolute inset-x-0 top-14 block h-[calc(100%-5.75rem)] w-full cursor-grab lg:top-0 lg:h-full touch-none bg-field/40 font-sans select-none active:cursor-grabbing"

@@ -358,25 +358,36 @@ func relationsFromRows[R archsql.ListRelationsRow | archsql.RelationByIDRow | ar
 // Relations elenca le relazioni di una categoria (vuota = tutte quelle dell'architettura),
 // eventualmente di un solo elemento (in entrambi i versi).
 func (s *Service) Relations(ctx context.Context, tx pgx.Tx, actor engine.Actor, category, elementRef string) ([]Relation, error) {
-	return s.RelationsPage(ctx, tx, actor, category, elementRef, "", 5000, 0)
+	return s.RelationsPage(ctx, tx, actor, RelationQuery{Category: category, Element: elementRef, Limit: 5000})
 }
 
-// RelationsPage è Relations con filtro di testo e paginazione (limit e offset); serve il permesso di lettura del catalogo.
-// elementRef inesistente dà ErrNotFound.
-func (s *Service) RelationsPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, category, elementRef, filter string, limit, offset int) ([]Relation, error) {
+// RelationQuery dice quali relazioni leggere; un campo vuoto non filtra.
+type RelationQuery struct {
+	Category string
+	Element  string // id o chiave: le relazioni che partono da lì o ci arrivano
+	Text     string
+	// Scope divide fra relazioni di sola architettura («architecture»: applicazioni, asset logici e capability da
+	// tutte e due le parti) e quelle che toccano oggetti di lavoro («work»).
+	Scope         string
+	Limit, Offset int
+}
+
+// RelationsPage è Relations con i filtri e la paginazione; serve il permesso di lettura del catalogo.
+// Un elemento inesistente dà ErrNotFound.
+func (s *Service) RelationsPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, f RelationQuery) ([]Relation, error) {
 	if !canRead(actor) {
 		return nil, engine.ErrForbidden
 	}
 	elementID := ""
-	if elementRef != "" {
-		n, err := resolveNode(ctx, tx, elementRef, nil)
+	if f.Element != "" {
+		n, err := resolveNode(ctx, tx, f.Element, nil)
 		if err != nil || n == nil {
 			return nil, firstErr(err, engine.ErrNotFound)
 		}
 		elementID = n.ID
 	}
-	rows, err := archsql.New(tx).ListRelations(ctx, archsql.ListRelationsParams{Category: category, ElementID: elementID, Filter: filter,
-		RowLimit: int64(limit), RowOffset: int64(offset)})
+	rows, err := archsql.New(tx).ListRelations(ctx, archsql.ListRelationsParams{Category: f.Category, ElementID: elementID, Filter: f.Text,
+		Scope: f.Scope, RowLimit: int64(f.Limit), RowOffset: int64(f.Offset)})
 	if err != nil {
 		return nil, err
 	}

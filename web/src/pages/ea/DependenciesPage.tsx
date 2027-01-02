@@ -4,7 +4,7 @@ import { Pages, usePages } from "../../components/Pages";
 import { Select } from "../../components/select";
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMe } from "../../shell";
 import { CRITICALITY, ErrorNote, SectionTitle, useSingleSubmission } from "../../components/ui";
 import { canWriteEA, eaApi, type AttrField, type GraphNode, type Relation, type RelationType } from "../../api/eaApi";
@@ -67,23 +67,15 @@ export function DependenciesPage() {
     [types.data],
   );
   const needle = useDebounced(filter.trim(), 220);
-  const [page, setPage] = useState(0);
-  const rels = useQuery({
-    queryKey: ["ea", "relations", "dependency", needle, page],
-    queryFn: () => eaApi.relations("dependency", "", needle, page * 25, 25),
-  });
-  const shown = rels.data?.items ?? [];
-  const noneAtAll = !!rels.data && !filter && !needle && !page && shown.length === 0;
-  const archRows = shown.filter(
-    (r) => isArchNode(r.source_type, r.source_code) && isArchNode(r.target_type, r.target_code),
-  );
-  const inCatalog = new Set(archRows);
-  const workRows = shown.filter((r) => !inCatalog.has(r));
+  // Le due tabelle si impaginano ognuna per conto suo: divise dopo, una pagina poteva avere vuota la prima.
+  const arch = useDependencies("architecture", needle);
+  const work = useDependencies("work", needle);
+  const noneAtAll = !filter && !needle && arch.none && work.none;
   return (
     <EaPage active="dependencies" title={t("ea.dependencies.title")}>
       <p className="m-0 max-w-3xl text-muted">{t("ea.dependencies.intro")}</p>
       {canWrite && adding && <NewDependency types={depTypes} onDone={() => setAdding(false)} />}
-      <ErrorNote error={rels.error ?? types.error} />
+      <ErrorNote error={arch.error ?? work.error ?? types.error} />
       {noneAtAll && !adding && (
         <Starter
           title={t("ea.order.deps.emptyStateTitle")}
@@ -107,14 +99,10 @@ export function DependenciesPage() {
               <input
                 className="field"
                 value={filter}
-                onChange={(e) => {
-                  setPage(0);
-                  setFilter(e.target.value);
-                }}
+                onChange={(e) => setFilter(e.target.value)}
                 placeholder={t("ea.dependencies.filterPlaceholder")}
               />
             </label>
-            <Pages page={page} more={!!rels.data?.more} busy={rels.isFetching} change={setPage} />
           </div>
           {/* Le dipendenze fra applicazioni e asset prima; quelle fra oggetti di lavoro (work package,
           impatti) a parte, con tipo e oggetto padre: i titoli spesso ripetono il nome di un'applicazione. */}
@@ -123,35 +111,27 @@ export function DependenciesPage() {
             aria-label={t("ea.dependencies.workItems.architettura")}
             data-testid="dipendenze-architettura"
           >
-            <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{archRows.length}</span>}>
-              {t("ea.dependencies.workItems.architettura")}
-            </SectionTitle>
+            <SectionTitle aside={arch.count}>{t("ea.dependencies.workItems.architettura")}</SectionTitle>
+            {arch.controls}
             <DependencyTable
-              rows={archRows}
+              rows={arch.rows}
               schemaOf={schemaOf}
               canWrite={canWrite}
               empty={
-                rels.data && archRows.length === 0 && !page && !rels.data.more
-                  ? filter
-                    ? t("ea.dependencies.noneFiltered")
-                    : t("ea.dependencies.noneEmpty")
-                  : undefined
+                arch.none ? (needle ? t("ea.dependencies.noneFiltered") : t("ea.dependencies.noneEmpty")) : undefined
               }
             />
           </section>
-          {workRows.length > 0 && (
+          {(work.rows.length > 0 || work.paged) && (
             <section
               className="flex flex-col gap-2"
               aria-label={t("ea.dependencies.workItems.lavoro")}
               data-testid="dipendenze-lavoro"
             >
-              <SectionTitle
-                aside={<span className="font-mono text-[11.5px] text-muted tabular">{workRows.length}</span>}
-              >
-                {t("ea.dependencies.workItems.lavoro")}
-              </SectionTitle>
+              <SectionTitle aside={work.count}>{t("ea.dependencies.workItems.lavoro")}</SectionTitle>
               <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("ea.dependencies.workItems.workHelp")}</p>
-              <DependencyTable rows={workRows} schemaOf={schemaOf} canWrite={canWrite} />
+              {work.controls}
+              <DependencyTable rows={work.rows} schemaOf={schemaOf} canWrite={canWrite} />
             </section>
           )}
           <ImportBlock kind="dependencies" canWrite={canWrite} />
@@ -166,6 +146,28 @@ export function DependenciesPage() {
 const ARCH_TYPES = ["application", "logical_asset", "capability"];
 function isArchNode(type: string, code: string | null): boolean {
   return ARCH_TYPES.includes(type) || !!code;
+}
+
+/** Una delle due tabelle, con le sue pagine. Il numero si scrive solo quando le righe ci sono tutte. */
+function useDependencies(scope: "architecture" | "work", needle: string) {
+  const [at, setAt] = useState({ needle, page: 0 });
+  const page = at.needle === needle ? at.page : 0;
+  const list = useQuery({
+    queryKey: ["ea", "relations", "dependency", scope, needle, page],
+    queryFn: () => eaApi.dependencies(scope, needle, page),
+    placeholderData: keepPreviousData,
+  });
+  const rows = list.data?.items ?? [];
+  const more = !!list.data?.more;
+  const paged = page > 0 || more;
+  return {
+    rows,
+    error: list.error,
+    paged,
+    none: !!list.data && !list.isPlaceholderData && rows.length === 0 && !paged,
+    count: list.data && !paged && <span className="font-mono text-[11.5px] text-muted tabular">{rows.length}</span>,
+    controls: <Pages page={page} more={more} busy={list.isFetching} change={(p) => setAt({ needle, page: p })} />,
+  };
 }
 
 function DependencyTable({

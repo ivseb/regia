@@ -7,6 +7,7 @@ import { useT } from "../../i18n/react";
 import { useRegulations } from "../../lib/regulations";
 import { critChoices } from "./canvas";
 import { TONES, toneName, type Tone } from "./landscapeTone";
+import { teamsOnMap } from "./mapFilters";
 
 export type MapFilters = { team: string; minCrit: number; critical: boolean; externals: boolean; continuity: boolean };
 export const NO_FILTERS: MapFilters = { team: "", minCrit: 0, critical: false, externals: true, continuity: false };
@@ -37,6 +38,8 @@ export function LandscapeToolbar({
   const norme = useRegulations();
   const [search, setSearch] = useState("");
   const [missing, setMissing] = useState(false);
+  // Le applicazioni dismesse non si disegnano: un team che ha solo quelle non si offre.
+  const teams = teamsOnMap(graph, (n) => n.state_category !== "done");
   const set = (f: Partial<MapFilters>) => setFilters({ ...filters, ...f });
   const active = [filters.team, filters.minCrit, filters.critical, filters.continuity, !filters.externals].filter(
     Boolean,
@@ -100,7 +103,7 @@ export function LandscapeToolbar({
             <span className="label">{t("ea.map.team")}</span>
             <Select className="field" value={filters.team} onChange={(e) => set({ team: e.target.value })}>
               <option value="">{t("ea.map.allTeams")}</option>
-              {graph.teams.map((x) => (
+              {teams.map((x) => (
                 <option key={x.key} value={x.key}>
                   {x.name}
                 </option>

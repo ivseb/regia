@@ -34,6 +34,7 @@ import {
   useViewport,
   type ColorMode,
 } from "./canvas";
+import { isLastLink, toggleLinkType } from "./diagramLinks";
 import { EaPage } from "./tabs";
 import { C4Editor } from "./c4";
 import { useT } from "../../i18n/react";
@@ -949,10 +950,10 @@ export function DiagramEditor({
                   <input
                     type="checkbox"
                     checked={shownTypes.length === 0 || shownTypes.includes(et.key)}
+                    disabled={isLastLink([...edgeTypes.keys()], shownTypes, et.key)}
                     onChange={(e) => {
-                      const cur = shownTypes.length === 0 ? [...edgeTypes.keys()] : shownTypes;
-                      const next = e.target.checked ? [...cur, et.key] : cur.filter((k) => k !== et.key);
-                      update((l) => ({ ...l, edge_types: next.length === edgeTypes.size ? [] : next }));
+                      const next = toggleLinkType([...edgeTypes.keys()], shownTypes, et.key, e.target.checked);
+                      update((l) => ({ ...l, edge_types: next }));
                     }}
                   />
                   {et.outward_name}

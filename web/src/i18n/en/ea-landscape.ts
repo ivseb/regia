@@ -20,6 +20,7 @@ export default {
   "ea.landscape.color": "Color by",
   "ea.landscape.filters": "Filters",
   "ea.landscape.filtersOn": { one: "Filters: {count} on", other: "Filters: {count} on" },
+  "ea.landscape.noneShown": "No application matches these filters.",
   "ea.landscape.filtersOff": "Clear filters",
   "ea.landscape.fit": "See everything",
   "ea.landscape.fullOn": "Full screen",

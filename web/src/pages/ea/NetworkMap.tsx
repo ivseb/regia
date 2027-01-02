@@ -10,6 +10,8 @@ import { useMe } from "../../shell";
 import { moduleOn } from "../../modules";
 import { continuityApi } from "../../api/continuityApi";
 import { ImpactList } from "./ImpactList";
+import { findNode, isShown, showing, teamsOnMap, type NetworkFilters } from "./mapFilters";
+import { NothingShown } from "./NothingShown";
 import { ContinuityLayer } from "../continuity/MapOverlay";
 import { CatalogId } from "./catalogId";
 import { CRITICALITY, ErrorNote, SectionTitle, useSingleSubmission } from "../../components/ui";
@@ -36,7 +38,6 @@ type Direction = "dependents" | "dependencies" | "both";
 type LayoutKind = "force" | "layers";
 /** Fino a questo numero di nodi visibili i nomi sono sempre scritti. */
 const LABELS_AUTO_MAX = 40;
-const CRIT_RANK: Record<string, number> = { low: 1, medium: 2, high: 3, critical: 4 };
 
 export function NetworkMap({ graph, focus }: { graph: Graph; focus?: string }) {
   const t = useT();
@@ -75,19 +76,17 @@ export function NetworkMap({ graph, focus }: { graph: Graph; focus?: string }) {
   const adj = useMemo(() => adjacency(graph.edges, graph.edge_types), [graph.edges, graph.edge_types]);
 
   // Filtri: i nodi nascosti spariscono con i loro archi.
-  const visible = useMemo(() => {
-    const s = new Set<string>();
-    for (const n of graph.nodes) {
-      if (!types.has(n.type)) continue;
-      if (n.type === "application") {
-        if (team && n.team_id !== team) continue;
-        if (minCrit && (CRIT_RANK[n.criticality ?? ""] ?? 0) < minCrit) continue;
-        if (doraOnly && !n.dora) continue;
-      }
-      s.add(n.id);
-    }
-    return s;
-  }, [graph.nodes, types, team, minCrit, doraOnly]);
+  const visible = useMemo(
+    () => new Set(graph.nodes.filter((n) => isShown(n, { types, team, minCrit, doraOnly })).map((n) => n.id)),
+    [graph.nodes, types, team, minCrit, doraOnly],
+  );
+  const teams = useMemo(() => teamsOnMap(graph), [graph]);
+  const setFilters = (f: NetworkFilters) => {
+    setTypes(new Set(f.types));
+    setTeam(f.team);
+    setMinCrit(f.minCrit);
+    setDoraOnly(f.doraOnly);
+  };
   const nodes = useMemo(() => graph.nodes.filter((n) => visible.has(n.id)), [graph.nodes, visible]);
   const edges = useMemo(
     () => graph.edges.filter((e) => visible.has(e.source) && visible.has(e.target)),
@@ -165,17 +164,24 @@ export function NetworkMap({ graph, focus }: { graph: Graph; focus?: string }) {
   }, [focus]);
 
   const sel = selected ? byID.get(selected) : undefined;
-  const findNode = (text: string) => {
-    const q = text.trim().toLowerCase();
-    if (!q) return;
-    const n =
-      graph.nodes.find((x) => x.name.toLowerCase() === q || x.key.toLowerCase() === q || x.code?.toLowerCase() === q) ??
-      graph.nodes.find((x) => x.name.toLowerCase().includes(q));
+  const [missing, setMissing] = useState("");
+  // Un nodo che un filtro nascondeva ha un posto solo dopo il nuovo disegno: la vista lo raggiunge allora.
+  const wanted = useRef<string | null>(null);
+  useEffect(() => {
+    const p = wanted.current ? positions.get(wanted.current) : undefined;
+    if (!p) return;
+    wanted.current = null;
+    vp.center(p);
+  }, [positions, vp]);
+  const find = (text: string) => {
+    const n = findNode(graph.nodes, text);
+    setMissing(n ? "" : text.trim());
     if (!n) return;
-    if (!visible.has(n.id)) setTypes(new Set([...types, n.type]));
     setSelected(n.id);
-    const p = positions.get(n.id);
-    if (p) vp.center(p);
+    const p = visible.has(n.id) ? positions.get(n.id) : undefined;
+    if (p) return vp.center(p);
+    wanted.current = n.id;
+    setFilters(showing(n, { types, team, minCrit, doraOnly }));
   };
 
   const ids = highlight
@@ -241,7 +247,7 @@ export function NetworkMap({ graph, focus }: { graph: Graph; focus?: string }) {
             <span className="label">{t("ea.map.team")}</span>
             <Select className="field py-1" value={team} onChange={(e) => setTeam(e.target.value)}>
               <option value="">{t("ea.map.allTeams")}</option>
-              {graph.teams.map((tm) => (
+              {teams.map((tm) => (
                 <option key={tm.key} value={tm.key}>
                   {tm.name}
                 </option>
@@ -266,7 +272,7 @@ export function NetworkMap({ graph, focus }: { graph: Graph; focus?: string }) {
             className="flex min-w-0 flex-[1_1_200px] flex-col gap-1"
             onSubmit={(e) => {
               e.preventDefault();
-              findNode(search);
+              find(search);
             }}
           >
             <label className="label" htmlFor="ea-cerca">
@@ -277,7 +283,10 @@ export function NetworkMap({ graph, focus }: { graph: Graph; focus?: string }) {
               className="field py-1"
               list="ea-nodi"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setMissing("");
+              }}
               placeholder={t("ea.map.findPlaceholder")}
             />
             <datalist id="ea-nodi">
@@ -287,6 +296,11 @@ export function NetworkMap({ graph, focus }: { graph: Graph; focus?: string }) {
                 </option>
               ))}
             </datalist>
+            {missing && (
+              <p role="status" className="m-0 text-[12.5px] text-flag">
+                {t("ea.landscape.notFound", { text: missing })}
+              </p>
+            )}
           </form>
         </div>
         {/* Comandi della tela */}
@@ -366,6 +380,19 @@ export function NetworkMap({ graph, focus }: { graph: Graph; focus?: string }) {
           </span>
         </div>
         <div className="relative h-[62vh] min-h-[360px] border-y border-hair lg:h-[calc(100vh-300px)]">
+          {nodes.length === 0 && graph.nodes.length > 0 && (
+            <NothingShown
+              text={t("ea.map.noneShown")}
+              onClear={() =>
+                setFilters({
+                  types: new Set(graph.node_types.map((nt) => nt.key)),
+                  team: "",
+                  minCrit: 0,
+                  doraOnly: false,
+                })
+              }
+            />
+          )}
           <svg
             ref={vp.svgRef}
             className="block h-full w-full touch-none select-none bg-bg font-sans [&.moving_text]:hidden"

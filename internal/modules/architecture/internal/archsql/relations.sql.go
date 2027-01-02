@@ -168,13 +168,16 @@ left join ext_capability tc on tc.tenant_id = te.tenant_id and tc.element_id = t
 where rt.ea_category is not null and ($1::text = '' or rt.ea_category = $1::text)
   and ($2::text = '' or r.source_id::text = $2::text or r.target_id::text = $2::text)
   and ($3::text = '' or strpos(lower(concat_ws(' ',se.title,se.ref,sa.code,sc.code,rt.outward_name,te.title,te.ref,ta.code,tc.code,r.attrs::text)),lower($3::text))>0)
-order by se.title,rt.outward_name,te.title,r.id limit $5 offset $4
+  and ($4::text = '' or ($4::text = 'architecture') =
+       (st.key in ('application', 'logical_asset', 'capability') and tt.key in ('application', 'logical_asset', 'capability')))
+order by se.title,rt.outward_name,te.title,r.id limit $6 offset $5
 `
 
 type ListRelationsParams struct {
 	Category  string
 	ElementID string
 	Filter    string
+	Scope     string
 	RowOffset int64
 	RowLimit  int64
 }
@@ -206,6 +209,7 @@ func (q *Queries) ListRelations(ctx context.Context, arg ListRelationsParams) ([
 		arg.Category,
 		arg.ElementID,
 		arg.Filter,
+		arg.Scope,
 		arg.RowOffset,
 		arg.RowLimit,
 	)
