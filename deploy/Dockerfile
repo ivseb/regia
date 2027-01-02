@@ -48,15 +48,15 @@ ARG PGVECTOR_SHA256=cac0b10c360f05b2d521200105ba3697e773d4cd3731f5a915a7e37ebe0b
 RUN apk add --no-cache postgresql18 postgresql18-contrib postgresql18-client \
  && mkdir -p /out/bin /out/licenses \
  && cd /usr/libexec/postgresql18 && cp -p postgres initdb pg_dump pg_restore /out/bin/
-# Alpine 3.24 distribuisce solo pgvector 0.8.1 per Postgres 18. Compiliamo
-# la versione corretta con gli stessi header del server, senza ottimizzazioni
-# specifiche della CPU di compilazione. Il compilatore resta in questo stadio.
+# Il pg_config di sistema può riferirsi a un'altra versione di Postgres.
+# Sia la compilazione sia l'installazione devono usare quello del server incluso.
 RUN if [ "$PGVECTOR" = "true" ]; then \
         apk add --no-cache postgresql18-dev gcc musl-dev make \
      && wget -q -O /tmp/vector.tgz "https://codeload.github.com/pgvector/pgvector/tar.gz/refs/tags/v${PGVECTOR_VERSION}" \
      && echo "${PGVECTOR_SHA256}  /tmp/vector.tgz" | sha256sum -c - \
      && tar -xzf /tmp/vector.tgz -C /tmp \
      && cd "/tmp/pgvector-${PGVECTOR_VERSION}" \
+     && export PG_CONFIG=/usr/libexec/postgresql18/pg_config \
      && make -j2 OPTFLAGS="" with_llvm=no \
      && make install OPTFLAGS="" with_llvm=no \
      && grep -F "default_version = '${PGVECTOR_VERSION}'" /usr/share/postgresql18/extension/vector.control \

@@ -507,7 +507,7 @@ docker exec regia regia backup                       # in /data/backups
 docker cp regia:/data/backups ./backups-regia        # copia fuori dal volume
 ```
 
-- **Base:** Alpine 3.24. Di Postgres 18 ci sono solo `postgres`, `initdb`, `pg_dump`, `pg_restore`, i moduli e i file di share, più le librerie a cui sono collegati (verificate con `ldd`). `pg_ctl` e `psql` non servono e non ci sono.
+- **Base:** Alpine 3.25. Di Postgres 18 ci sono solo `postgres`, `initdb`, `pg_dump`, `pg_restore`, i moduli e i file di share, più le librerie a cui sono collegati (verificate con `ldd`). `pg_ctl` e `psql` non servono e non ci sono.
 - **Utente:** `regia`, uid 10001, non root. Volume `/data` con permessi 0700.
 - **Controllo di salute:** la sonda Go richiede `http://127.0.0.1:8080/healthz` senza proxy o reindirizzamenti e accetta solo HTTP 200, con 120 secondi di avvio per `initdb`, migrazioni e backup automatico.
 - **Processo 1:** `tini`. Inoltra SIGTERM a regia, che chiude le richieste (fino a 20 s) e poi ferma Postgres (fino a 20 s). Il default di Docker è 10 secondi: usa `--stop-timeout 60` o `stop_grace_period: 60s` in compose. Un arresto troppo breve fa ripartire Postgres in modalità di recupero.
