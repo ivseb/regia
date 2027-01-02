@@ -146,7 +146,7 @@ export default {
 
   "projects.fasi.title": "Fasi e cancelli",
   "projects.fasi.help":
-    "Le fasi raggruppano il piano. Un cancello chiede un'approvazione prima di passare alla fase successiva.",
+    "Le fasi raggruppano il piano. Un cancello ferma il passaggio alla fase successiva finché non è approvato.",
   "projects.fasi.none": "Il progetto non ha fasi: aggiungine una per raggruppare il piano.",
   "projects.fasi.add": "+ Fase",
   "projects.fasi.addTitle": "Nuova fase",

@@ -12,7 +12,7 @@ export function GateDocuments({ items }: { items: MissingDoc[] }) {
       {items.map((d, i) => (
         <li key={d.name + i} className="[overflow-wrap:anywhere]">
           {d.page_key ? (
-            <Link to="/documents/$key" params={{ key: d.page_key }}>
+            <Link to="/documents/$key" params={{ key: d.page_key }} className="text-accent underline">
               {d.name}
             </Link>
           ) : (

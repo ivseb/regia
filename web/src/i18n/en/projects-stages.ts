@@ -145,7 +145,7 @@ export default {
   "projects.governance.all": "All holders",
 
   "projects.fasi.title": "Phases and gates",
-  "projects.fasi.help": "Phases group the plan. A gate asks for an approval before moving on to the next phase.",
+  "projects.fasi.help": "Phases group the plan. A gate holds the next phase until it is approved.",
   "projects.fasi.none": "The project has no phases: add one to group the plan.",
   "projects.fasi.add": "+ Phase",
   "projects.fasi.addTitle": "New phase",

@@ -62,8 +62,8 @@ export function AutoGateLine({
     });
   return (
     <span className="flex flex-col gap-1.5 text-[12.5px]" data-gate={phase.gate_status} data-testid="auto-gate">
-      <span className="flex flex-wrap items-baseline gap-x-1.5">
-        <span className="font-semibold text-fg">{t("projects.fasi.gate.label")}:</span>
+      <span className="flex items-baseline gap-x-1.5">
+        <span className="shrink-0 font-semibold text-fg">{t("projects.fasi.gate.label")}:</span>
         <AutoGateText phase={phase} after={after} />
       </span>
       {canCheck && (

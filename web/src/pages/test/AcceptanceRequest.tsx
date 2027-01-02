@@ -22,7 +22,7 @@ function Why({ a, onEdit }: { a: AcceptanceView; onEdit?: () => void }) {
             )}
       </span>
       {a.why === "signer" && app && (
-        <Link to="/e/$key" params={{ key: app.key }} className="touch-44">
+        <Link to="/e/$key" params={{ key: app.key }} className="touch-44 text-accent underline">
           {t("test.acc.openApplication", { title: app.title })}
         </Link>
       )}
@@ -63,7 +63,7 @@ export function AcceptanceRequest({
       {a.signer && (
         <span className="text-[13px]" data-testid="accettazione-firmera">
           {t(`test.acc.signer.${a.signer.kind}`, { who: a.signer.names.join(", ") })}{" "}
-          <Link to="/e/$key" params={{ key: a.signer.on.key }}>
+          <Link to="/e/$key" params={{ key: a.signer.on.key }} className="text-accent underline">
             {a.signer.on.title}
           </Link>
           .
