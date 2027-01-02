@@ -4,6 +4,7 @@ package itest
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"slices"
 	"strings"
@@ -136,7 +137,7 @@ func TestAIMCPProposals(t *testing.T) {
 		map[string]any{"title": "Senza passi", "steps": []any{}},
 		map[string]any{"title": "Sopra soglia", "steps": passo, "confidence": "medium"},
 	}})
-	if r.IsError || len(cList(sc["saved"])) != 2 || len(cList(sc["skipped"])) != 2 || sc["open"] != float64(2) || sc["limit"] != float64(6) {
+	if r.IsError || len(cList(sc["saved"])) != 2 || len(cList(sc["skipped"])) != 2 || sc["open"] != json.Number("2") || sc["limit"] != json.Number("6") {
 		t.Fatalf("casi proposti: %s %v", toolText(r), sc)
 	}
 	if txt := toolText(r); !strings.Contains(txt, "NON ancora create") || !strings.Contains(txt, "voce 2") || !strings.Contains(txt, "doppione") || !strings.Contains(txt, "senza passi") || !strings.Contains(txt, "/e/"+sKey) {
@@ -149,14 +150,14 @@ func TestAIMCPProposals(t *testing.T) {
 	// «sostituisci» le proposte aperte dell'assistente si superano.
 	_, sc = call(qs, "propose_test_cases", map[string]any{"story": sKey, "cases": []any{
 		map[string]any{"title": "iban errato", "steps": passo}, map[string]any{"title": "Limite giornaliero", "steps": passo}}})
-	if len(cList(sc["saved"])) != 1 || sc["open"] != float64(3) {
+	if len(cList(sc["saved"])) != 1 || sc["open"] != json.Number("3") {
 		t.Fatalf("seconda proposta: %v", sc)
 	}
 	_, sc = call(qs, "propose_test_cases", map[string]any{"story": sKey, "replace": true, "cases": []any{
 		map[string]any{"title": "IBAN errato", "steps": passo}, map[string]any{"title": "Due", "steps": passo}, map[string]any{"title": "Tre", "steps": passo},
 		map[string]any{"title": "Quattro", "steps": passo}, map[string]any{"title": "Cinque", "steps": passo}, map[string]any{"title": "Sei", "steps": passo},
 		map[string]any{"title": "Sette", "steps": passo}}})
-	if sc["replaced"] != float64(3) || len(cList(sc["saved"])) != 6 || sc["open"] != float64(6) || cObj(cList(sc["skipped"])[0])["reason"] != "oltre il limite delle proposte aperte" {
+	if sc["replaced"] != json.Number("3") || len(cList(sc["saved"])) != 6 || sc["open"] != json.Number("6") || cObj(cList(sc["skipped"])[0])["reason"] != "oltre il limite delle proposte aperte" {
 		t.Fatalf("sostituzione e limite: %v", sc)
 	}
 	// Permessi, tipo e input.
@@ -175,7 +176,7 @@ func TestAIMCPProposals(t *testing.T) {
 
 	// --- Lettura: le proposte aperte come dato, con l'origine; anche con un token di sola lettura.
 	r, sc = call(qs, "read_proposals", map[string]any{"element": sKey})
-	if txt := toolText(r); r.IsError || sc["proposals"] != float64(6) || !strings.Contains(txt, "<data source=") || !strings.Contains(txt, "origine: assistente") || !strings.Contains(txt, "Inserisci un IBAN errato") {
+	if txt := toolText(r); r.IsError || sc["proposals"] != json.Number("6") || !strings.Contains(txt, "<data source=") || !strings.Contains(txt, "origine: assistente") || !strings.Contains(txt, "Inserisci un IBAN errato") {
 		t.Fatalf("leggi_proposte: %s", txt)
 	}
 	if r, _ := call(ro, "read_proposals", map[string]any{"element": sKey}); r.IsError {
@@ -199,7 +200,7 @@ func TestAIMCPProposals(t *testing.T) {
 		map[string]any{"title": "Come cliente voglio il bonifico istantaneo dall'app", "criteria": []any{"x"}},
 		map[string]any{"title": "Senza criteri", "criteria": []any{}},
 	}})
-	if r.IsError || len(cList(sc["saved"])) != 1 || len(cList(sc["skipped"])) != 2 || sc["limit"] != float64(10) {
+	if r.IsError || len(cList(sc["saved"])) != 1 || len(cList(sc["skipped"])) != 2 || sc["limit"] != json.Number("10") {
 		t.Fatalf("story proposte: %s %v", toolText(r), sc)
 	}
 	if n := count(`select count(*) from story_ai_proposals where epic_id = $1 and origin = 'mcp' and points = 3 and criteria = '- La ricevuta si scarica'||chr(10)||'- Contiene l''importo'`, eID); n != 1 {
