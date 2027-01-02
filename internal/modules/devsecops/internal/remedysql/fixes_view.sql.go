@@ -26,7 +26,7 @@ where ($1::text = 'all'
   and ($3::text = '' or fa.verdict = $3::text)
   and ($4::text = '' or (fa.application_element_id::text = $4::text or ae.id = (select element_ref_id($4::text))))
   and ($5::text = '' or (fa.service_id::text = $5::text or lower(sv.name) = lower($5::text)))
-  and ($6::text = '' or (lower(sv.name) like $6::text or lower(coalesce(ae.title, '')) like $6::text or lower(fa.ref) like $6::text
+  and ($6::text = '' or (lower(sv.name) like $6::text or lower(coalesce(ae.title, '')) like $6::text or lower(coalesce(ae.ref, '')) like $6::text or lower(fa.ref) like $6::text
        or exists (select 1 from unnest(fa.fixed) x where lower(x) like $6::text) or ('fx-' || fa.number) = lower($7::text)))
 `
 
@@ -463,7 +463,7 @@ where ($1::text = 'all'
   and ($3::text = '' or fa.verdict = $3::text)
   and ($4::text = '' or (fa.application_element_id::text = $4::text or ae.id = (select element_ref_id($4::text))))
   and ($5::text = '' or (fa.service_id::text = $5::text or lower(sv.name) = lower($5::text)))
-  and ($6::text = '' or (lower(sv.name) like $6::text or lower(coalesce(ae.title, '')) like $6::text or lower(fa.ref) like $6::text
+  and ($6::text = '' or (lower(sv.name) like $6::text or lower(coalesce(ae.title, '')) like $6::text or lower(coalesce(ae.ref, '')) like $6::text or lower(fa.ref) like $6::text
        or exists (select 1 from unnest(fa.fixed) x where lower(x) like $6::text) or ('fx-' || fa.number) = lower($7::text)))
 order by (fa.status not in ('failed','abandoned','withdrawn') and not fa.rejected and fa.verdict <> 'green'
 	and array_position(array['green','yellow','red'], fa.verdict) > array_position(array['green','yellow','red'], fa.approved_level)) desc, array_position(array['green','yellow','red'], fa.verdict) desc, fa.updated_at desc, fa.id desc

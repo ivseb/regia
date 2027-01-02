@@ -39,6 +39,41 @@ func (q *Queries) ActiveTeams(ctx context.Context) ([]ActiveTeamsRow, error) {
 	return items, nil
 }
 
+const applicationsWithFindings = `-- name: ApplicationsWithFindings :many
+select ae.id::text as id, ae.ref, ae.title from elements ae
+join spaces asp on asp.tenant_id = ae.tenant_id and asp.id = ae.space_id
+where exists (select 1 from findings f where f.tenant_id = ae.tenant_id and f.application_element_id = ae.id
+  and not exists (select 1 from services sa where sa.tenant_id = f.tenant_id and sa.id = f.service_id and sa.archived_at is not null))
+order by lower(ae.title), ae.id
+`
+
+type ApplicationsWithFindingsRow struct {
+	ID    string
+	Ref   *string
+	Title string
+}
+
+// Ogni applicazione che ha o ha avuto vulnerabilità: il menu vale anche per «In eccezione» e «Chiuse».
+func (q *Queries) ApplicationsWithFindings(ctx context.Context) ([]ApplicationsWithFindingsRow, error) {
+	rows, err := q.db.Query(ctx, applicationsWithFindings)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ApplicationsWithFindingsRow{}
+	for rows.Next() {
+		var i ApplicationsWithFindingsRow
+		if err := rows.Scan(&i.ID, &i.Ref, &i.Title); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const approvedExceptionsPerApplication = `-- name: ApprovedExceptionsPerApplication :many
 select application_id::text as application_id, count(*) as total from vuln_exceptions where status = 'approved' and until >= $1::date group by 1
 `

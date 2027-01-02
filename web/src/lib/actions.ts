@@ -48,7 +48,7 @@ export function entries(o: Actions): Entry[] {
       id: w.id,
       app: w.application,
       turn: w.can_decide ? "you" : "going",
-      byYou: false,
+      byYou: w.by_you,
       due: "",
       at: w.requested_at,
       waiver: w,
@@ -62,7 +62,7 @@ export function entries(o: Actions): Entry[] {
               id: c.id,
               app: c.applications[0],
               turn: c.can_decide ? "you" : "going",
-              byYou: false,
+              byYou: c.by_you,
               due: "",
               at: c.at,
               closure: c,
@@ -92,21 +92,32 @@ export function entries(o: Actions): Entry[] {
   ];
 }
 
+/** Le applicazioni che la voce riguarda: una dichiarazione può valere per più di una. */
+const appsOf = (e: Entry): App[] => (e.kind === "closure" ? e.closure.applications : [e.app]);
+
+const about = (e: Entry): string[] => {
+  switch (e.kind) {
+    case "ask":
+      return e.ask.fixes.map((f) => f.package);
+    case "waiver":
+      return [e.waiver.key, ...e.waiver.packages];
+    case "closure":
+      return [e.closure.problem, e.closure.package];
+    case "decided":
+      return [e.decided.key, ...e.decided.packages];
+    case "run":
+      return [e.run.package];
+  }
+};
 const words = (e: Entry): string =>
-  [
-    e.app.title,
-    e.app.key,
-    e.app.area,
-    e.app.team,
-    e.app.lead,
-    ...(e.kind === "ask" ? e.ask.fixes.map((f) => f.package) : []),
-    ...(e.kind === "waiver" ? [e.waiver.key, ...e.waiver.packages] : []),
-    ...(e.kind === "decided" ? [e.decided.key, ...e.decided.packages] : []),
-  ].join(" ");
+  [...appsOf(e).flatMap((a) => [a.title, a.key, a.area, a.team, a.lead]), ...about(e)].join(" ");
 
 export const chosen = (list: Entry[], s: ActionsSearch): Entry[] =>
   list.filter(
-    (e) => (!s.q || matches(words(e), s.q)) && (!s.area || e.app.area_id === s.area) && (s.by !== "me" || e.byYou),
+    (e) =>
+      (!s.q || matches(words(e), s.q)) &&
+      (!s.area || appsOf(e).some((a) => a.area_id === s.area)) &&
+      (s.by !== "me" || e.byYou),
   );
 
 /** Prima ciò che scade prima, poi ciò che aspetta da più tempo; fra le chiuse, prima l'ultima. */
@@ -123,7 +134,14 @@ export const byTurn = (list: Entry[]): { turn: Turn; items: Entry[] }[] =>
   })).filter((g) => g.items.length > 0);
 
 export const actionAreas = (list: Entry[]): { id: string; name: string }[] =>
-  [...new Map(list.filter((e) => e.app.area_id).map((e) => [e.app.area_id, e.app.area]))]
+  [
+    ...new Map(
+      list
+        .flatMap(appsOf)
+        .filter((a) => a.area_id)
+        .map((a) => [a.area_id, a.area]),
+    ),
+  ]
     .map(([id, name]) => ({ id, name }))
     .sort((a, b) => a.name.localeCompare(b.name));
 

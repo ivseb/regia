@@ -1,5 +1,4 @@
 import { withTexts } from "./i18n/core";
-import { validDay } from "./lib/badSearch";
 import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/react-router";
 import { Root, useMe } from "./shell";
 import { reads } from "./lib/reads";
@@ -7,6 +6,8 @@ import { ElementOrElsewhere } from "./components/otherOrganizations";
 import { scrollingToHandle } from "./lib/scroll";
 import { lazyRouteComponent, useNavigate, useSearch } from "@tanstack/react-router";
 import { SCHEDE_VULN, type VulnCard } from "./pages/vulnerabilities/vulnConfigTabs";
+import { validateEnvironmentsSearch } from "./pages/devsecops/environmentsSearch";
+import { validateVulnSearch, type VulnSearch } from "./pages/vulnerabilities/vulnSearch";
 import { lazy, Suspense } from "react";
 import { searchFlag, searchText, validateListSearch, type ListSearch, TAB_KEYS, type TabKey } from "./routeSearch";
 import { validatePosture } from "./lib/posture";
@@ -835,44 +836,13 @@ const VulnerabilityConfigPage = lazyRouteComponent(
 );
 // «Prepara le vulnerabilità»: per ogni applicazione i passi perché Regia veda e governi le vulnerabilità.
 const PrepareVulnPage = lazyRouteComponent(() => import("./pages/vulnerabilities/Prepare"), "PreparaPage");
-type VistaVuln = "list" | "cve" | "fixes" | "exceptions" | "operations" | "campaigns";
-const VISTE_VULN: VistaVuln[] = ["list", "cve", "fixes", "exceptions", "operations", "campaigns"];
-type VulnSearch = {
-  view?: VistaVuln;
-  q?: string;
-  app?: string;
-  all?: boolean;
-  cve?: string;
-  fx?: string;
-  category?: string;
-  op?: string;
-  cmp?: string;
-};
 const vulnerabilityRoutes = [
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/devsecops/vulnerabilities",
     // Senza vista: che cosa fare, per intervento (Interventions.tsx), con app (chiave) e tutte (anche medie e basse).
-    // vista: le viste di dettaglio (Vulnerabilities.tsx). q: filtro iniziale dell'elenco; cve: la CVE aperta;
-    // fx: la correzione (FX-n); category: il tipo di problema; op: l'azione chiesta (OP-n); cmp: la campagna (CMP-n).
-    validateSearch: (s: Record<string, unknown>): VulnSearch => {
-      const vista = VISTE_VULN.includes(s.view as VistaVuln)
-        ? (s.view as VistaVuln)
-        : searchText(s.q)
-          ? "list"
-          : undefined;
-      return {
-        ...(vista ? { view: vista } : {}),
-        ...(searchText(s.q) ? { q: searchText(s.q) } : {}),
-        ...(!vista && searchText(s.app) ? { app: searchText(s.app) } : {}),
-        ...(!vista && searchFlag(s.all) ? { all: true } : {}),
-        ...((!vista || vista === "list") && searchText(s.category) ? { category: searchText(s.category) } : {}),
-        ...(vista === "cve" && searchText(s.cve) ? { cve: searchText(s.cve) } : {}),
-        ...(vista === "fixes" && searchText(s.fx) ? { fx: searchText(s.fx) } : {}),
-        ...(vista === "operations" && searchText(s.op) ? { op: searchText(s.op) } : {}),
-        ...(vista === "campaigns" && searchText(s.cmp) ? { cmp: searchText(s.cmp) } : {}),
-      };
-    },
+    // vista: le viste di dettaglio (Vulnerabilities.tsx); i parametri sono in pages/vulnerabilities/vulnSearch.ts.
+    validateSearch: validateVulnSearch,
     // Indirizzi di prima: la vista per ambiente è Ambienti, gli aggiornamenti dei robot sono in Sviluppo.
     beforeLoad: ({ location }) => {
       const prima =

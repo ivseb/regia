@@ -185,6 +185,9 @@ export default {
   "vulnerabilities.ritiro.conferma": "Ritira la dichiarazione",
   "vulnerabilities.registro.titolo": "Dichiarazioni di triage",
   "vulnerabilities.registro.stato": "Stato delle dichiarazioni",
+  "vulnerabilities.registro.none_in_state": "Nessuna dichiarazione in questo stato.",
+  "vulnerabilities.risk.search": "Cerca un rischio per chiave o titolo",
+  "vulnerabilities.risk.none": "Nessun rischio con questo testo.",
   "vulnerabilities.registro.none": "Nessuna dichiarazione.",
   "vulnerabilities.registro.nessuna": "Nessuna dichiarazione. Si scrivono dalla vista «Per CVE», aprendo una CVE.",
   "vulnerabilities.esito.waiting": {

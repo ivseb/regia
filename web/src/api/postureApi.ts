@@ -102,6 +102,8 @@ export type Waiver = {
   cves: string[];
   packages: string[];
   requested_by: string;
+  /** L'ha chiesto chi guarda. */
+  by_you: boolean;
   requested_at: string;
   renewals: number;
   max_renewals: number | null;
@@ -129,6 +131,8 @@ export type Closure = {
   worst: Severity;
   exploited: boolean;
   author: string;
+  /** L'ha dichiarato chi guarda. */
+  by_you: boolean;
   at: string;
   can_decide: boolean;
   by_admin: boolean;

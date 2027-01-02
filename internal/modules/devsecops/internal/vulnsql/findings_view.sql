@@ -24,5 +24,13 @@ select application_id::text as application_id, count(*) as total from vuln_excep
 -- name: ActiveTeams :many
 select id::text, name from org_units where kind = 'team' and not archived order by name;
 
+-- name: ApplicationsWithFindings :many
+-- Ogni applicazione che ha o ha avuto vulnerabilità: il menu vale anche per «In eccezione» e «Chiuse».
+select ae.id::text as id, ae.ref, ae.title from elements ae
+join spaces asp on asp.tenant_id = ae.tenant_id and asp.id = ae.space_id
+where exists (select 1 from findings f where f.tenant_id = ae.tenant_id and f.application_element_id = ae.id
+  and not exists (select 1 from services sa where sa.tenant_id = f.tenant_id and sa.id = f.service_id and sa.archived_at is not null))
+order by lower(ae.title), ae.id;
+
 -- name: ThirdPartyApplicationIDs :many
 select element_id::text from ext_application where origin = 'third_party' and element_id::text = any(sqlc.arg(ids)::text[]);

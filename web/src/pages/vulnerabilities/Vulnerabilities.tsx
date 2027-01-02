@@ -41,6 +41,9 @@ import { DependencyPath } from "./DependencyPath";
 import { mergeSameCVE, elsewhereGrouped } from "./vulnRemedies";
 import { VulnCampaigns } from "./VulnCampaigns";
 import type { CVEFilters } from "../../api/vulnApi";
+import { RiskChoice } from "./RiskChoice";
+import { openView, sourceOf, withFilter, withoutFilters, type Vista, type VulnSearch } from "./vulnSearch";
+import { useAddressText } from "../../lib/useAddressText";
 import {
   ALL_ENVS,
   ChosenEnvironment,
@@ -343,6 +346,9 @@ const EXC_STATUS: Record<string, string> = {
   },
   get revoked() {
     return tr("governance.vulnerabilities.revoked");
+  },
+  get renewed() {
+    return tr("governance.vulnerabilities.renewed");
   },
 };
 
@@ -859,7 +865,6 @@ function ExceptionDialog({
   onDone: (msg: string) => void;
 }) {
   const cfg = useQuery({ queryKey: ["vuln-config"], queryFn: vulnApi.config });
-  const risks = useQuery({ queryKey: ["vuln-risks"], queryFn: () => vulnApi.risks() });
   const maxDays = cfg.data?.policy.max_exception_days ?? 180;
   const [reason, setReason] = useState("");
   const [comp, setComp] = useState("");
@@ -947,17 +952,7 @@ function ExceptionDialog({
             />
             <span className="text-[12px] text-muted">{tr("governance.vulnerabilities.at_most_days", { maxDays })}</span>
           </label>
-          <label className="flex flex-col gap-1">
-            <span className="label">{tr("governance.vulnerabilities.register_risk_optional")}</span>
-            <Select className="field" value={risk} onChange={(e) => setRisk(e.target.value)}>
-              <option value="">{tr("governance.devsecops.nessuno")}</option>
-              {risks.data?.items.map((r) => (
-                <option key={r.id} value={r.key}>
-                  {r.key} · {r.name}
-                </option>
-              ))}
-            </Select>
-          </label>
+          <RiskChoice label={tr("governance.vulnerabilities.register_risk_optional")} value={risk} onChange={setRisk} />
         </div>
         {plan && (
           <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
@@ -1069,9 +1064,11 @@ function ExceptionsRegistry({ canAct }: { canAct: boolean }) {
       {q.data && items.length === 0 && (
         <p className="m-0 text-muted">
           {tr(
-            canAct
-              ? "governance.vulnerabilities.no_exception_requested_from"
-              : "governance.vulnerabilities.no_exception",
+            status
+              ? "governance.vulnerabilities.no_exception_in_status"
+              : canAct
+                ? "governance.vulnerabilities.no_exception_requested_from"
+                : "governance.vulnerabilities.no_exception",
           )}
         </p>
       )}
@@ -1214,7 +1211,6 @@ function ExceptionsRegistry({ canAct }: { canAct: boolean }) {
 
 function RiskLinkDialog({ e, onClose }: { e: Exception; onClose: () => void }) {
   const qc = useQueryClient();
-  const risks = useQuery({ queryKey: ["vuln-risks"], queryFn: () => vulnApi.risks() });
   const [risk, setRisk] = useState(e.risk_key ?? "");
   const m = useMutation({
     mutationFn: () => vulnApi.setRisk(e.id, risk),
@@ -1232,18 +1228,13 @@ function RiskLinkDialog({ e, onClose }: { e: Exception; onClose: () => void }) {
           m.mutate();
         }}
       >
-        <label className="flex flex-col gap-1">
-          <span className="label">{tr("governance.vulnerabilities.register_risk")}</span>
-          <Select className="field" value={risk} onChange={(ev) => setRisk(ev.target.value)}>
-            <option value="">{tr("governance.devsecops.nessuno")}</option>
-            {risks.data?.items.map((r) => (
-              <option key={r.id} value={r.key}>
-                {r.key} · {r.name}
-              </option>
-            ))}
-          </Select>
-          <span className="text-[12px] text-muted">{tr("governance.vulnerabilities.link_merges_risk")}</span>
-        </label>
+        <RiskChoice
+          label={tr("governance.vulnerabilities.register_risk")}
+          value={risk}
+          title={e.risk_title}
+          onChange={setRisk}
+        />
+        <span className="text-[12px] text-muted">{tr("governance.vulnerabilities.link_merges_risk")}</span>
         <ErrorNote error={m.error} />
         <div className="flex gap-2">
           <button className="btn btn-primary" disabled={m.isPending}>
@@ -1262,10 +1253,6 @@ function RiskLinkDialog({ e, onClose }: { e: Exception; onClose: () => void }) {
 // La pagina
 
 const PAGE = 25;
-
-type Vista = "list" | "cve" | "fixes" | "exceptions" | "campaigns" | "operations";
-/** Indirizzo della pagina: q (filtro iniziale), vista, la CVE, la correzione, l'operazione e la campagna aperte. */
-type PageSearch = { q?: string; category?: string; view?: Vista; cve?: string; fx?: string; op?: string; cmp?: string };
 
 /** Le viste di dettaglio: si aprono da «Vulnerabilità» (devsecops/Interventions.tsx), che dice che cosa fare. */
 const SCHEDE: { key: Vista; label: string }[] = [
@@ -1309,7 +1296,7 @@ const SCHEDE: { key: Vista; label: string }[] = [
 
 export function VulnerabilitiesPage() {
   const narrow = useNarrow();
-  const search = useSearch({ strict: false }) as PageSearch;
+  const search = useSearch({ strict: false }) as VulnSearch;
   const navigate = useNavigate();
   // Chi non legge le vulnerabilità (lettura per modulo) ha l'elenco di quelle che segue (assegnate a lui, o dei
   // team di cui è referente): ci arriva da «Da fare». Il referente ha anche le eccezioni e i piani del suo team,
@@ -1331,19 +1318,7 @@ export function VulnerabilitiesPage() {
   const openFx = search.fx ?? "";
   const openCmp = search.cmp ?? "";
   // La vista, la CVE e la correzione aperte stanno nell'indirizzo: si condividono e tornano con «indietro».
-  const go = (v: Vista, open = "") =>
-    navigate({
-      to: "/devsecops/vulnerabilities",
-      search: {
-        q: search.q,
-        view: v,
-        category: v === "list" ? search.category : undefined,
-        cve: v === "cve" && open ? open : undefined,
-        fx: v === "fixes" && open ? open : undefined,
-        op: v === "operations" && open ? open : undefined,
-        cmp: v === "campaigns" && open ? open : undefined,
-      },
-    });
+  const go = (v: Vista, open = "") => navigate({ to: "/devsecops/vulnerabilities", search: openView(search, v, open) });
   const setView = (v: Vista) => {
     if (v !== view) go(v);
   };
@@ -1352,43 +1327,34 @@ export function VulnerabilitiesPage() {
   const { env, setEnv, envs } = useEnvironment();
   const envProd = envs.find((e) => e.name.toLowerCase() === env.toLowerCase())?.production ?? false;
   // Si guardano in partenza le applicazioni sviluppate da noi; il software di terze parti (migliaia di
-  // voci) le sommergerebbe. Aperta su un'applicazione precisa (q nell'indirizzo): tutte.
-  const {
-    origine,
-    setSource,
-    fallback: baseSource,
-  } = useSource({ chiave: "regia.vulnerabilita.origine", fallback: "internal", soloPagina: !!search.q });
+  // voci) le sommergerebbe. Un link su un'applicazione o una CVE precisa le guarda tutte (sourceOf).
+  const remembered = useSource({ chiave: "regia.vulnerabilita.origine", fallback: "internal" });
+  const origine = sourceOf(search, remembered.origine);
+  const rewrite = (next: VulnSearch) => navigate({ to: "/devsecops/vulnerabilities", search: next, replace: true });
+  const filter = (change: Partial<VulnSearch>) => rewrite(withFilter(search, change, origine));
+  const setSource = (o: typeof origine) => {
+    remembered.setSource(o);
+    rewrite(withFilter(search, {}, o));
+  };
   const [team, setTeam] = useState("");
-  const [app, setApp] = useState("");
-  const [sevs, setSevs] = useState<string[]>([]);
-  const initialQ = search.q ?? "";
-  const [text, setText] = useState(initialQ);
-  const [typed, setTyped] = useState(initialQ);
   const [mine, setMine] = useState(false);
   const [kev, setKev] = useState(false);
+  const app = search.app ?? "";
+  const severity = search.severity ?? "";
+  const sevs = severity ? severity.split(",") : [];
+  const text = search.q ?? "";
+  const [typed, setTyped] = useAddressText(text, (q) => filter({ q: q.trim() ? q : undefined }), 300);
   // Il tipo sta nell'indirizzo: un avviso su un segreto apre l'elenco già ristretto.
   const kind = isKind(search.category) ? search.category : "";
-  const setKind = (category: string) =>
-    navigate({
-      to: "/devsecops/vulnerabilities",
-      search: { q: search.q, view: "list", category: category || undefined },
-      replace: true,
-    });
-  const [cveStage, setCveStage] = useState<CVEStage>("");
+  const stage = STAGE_TABS.find((x) => view === "list" && x.key === search.stage)?.key ?? "open";
+  const sort = (view === "list" && search.sort) || "";
   const [cveDue, setCveDue] = useState<"" | "overdue">("");
-  const [cveSort, setCveSort] = useState<CVEFilters["sort"]>("");
-  const [stage, setStage] = useState<StageTab>("open");
   const [due, setDue] = useState("");
-  const [sort, setSort] = useState("");
   const [sel, setSel] = useState<string[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [msg, setMsg] = useState("");
   const [showFilters, setShowFilters] = useState(false);
-  useEffect(() => {
-    const t = setTimeout(() => setText(typed), 300);
-    return () => clearTimeout(t);
-  }, [typed]);
-  const base: Filters = { team, application: app, severity: sevs.join(","), q: text, mine, origin: origine };
+  const base: Filters = { team, application: app, severity, q: text, mine, origin: origine };
   const dashF: Filters = { ...base, env };
   // Il cruscotto del server dà le scelte dei filtri, i permessi e i giorni della scadenza vicina.
   const dash = useQuery({
@@ -1416,7 +1382,7 @@ export function VulnerabilitiesPage() {
   const soon = d?.kpis.soon_days ?? 7;
   useEffect(
     () => setSel([]),
-    [history.params.offset, team, app, sevs, text, mine, kev, kind, origine, stage, due, sort, env],
+    [history.params.offset, team, app, severity, text, mine, kev, kind, origine, stage, due, sort, env],
   );
   const items = list.data?.items ?? [];
   // Una riga può valere più vulnerabilità (la stessa CVE su più pacchetti): si seleziona tutto il gruppo.
@@ -1424,17 +1390,18 @@ export function VulnerabilitiesPage() {
   const toggleGroup = (ids: string[]) =>
     setSel((s) => (ids.every((i) => s.includes(i)) ? s.filter((x) => !ids.includes(x)) : [...new Set([...s, ...ids])]));
   const allSel = items.length > 0 && items.every((i) => sel.includes(i.id));
-  const filtered = !!(
-    team ||
-    app ||
-    sevs.length ||
-    text ||
-    mine ||
-    kev ||
-    (view === "list" && kind) ||
-    origine !== baseSource
-  );
-  const withFilters = view === "list" || view === "cve";
+  // Correzioni e Operazioni si restringono solo per applicazione e testo: gli altri filtri lì non ci sono.
+  const everyFilter = view === "list" || view === "cve";
+  const withFilters = everyFilter || view === "fixes" || view === "operations";
+  const filtered = !!(app || text || (everyFilter && (team || severity || mine || kev)) || (view === "list" && kind));
+  // Un elenco vuoto per l'origine o l'ambiente scelti non vuol dire che non c'è niente: si conta anche altrove.
+  const empty = view === "list" && list.data?.total === 0;
+  const wider = useQuery({
+    queryKey: ["vuln", "items", "wider", filters],
+    queryFn: () => vulnApi.items({ ...filters, origin: "", env: ALL_ENVS, limit: 1, offset: 0 }),
+    enabled: empty && (!!origine || env !== ALL_ENVS),
+  });
+  const elsewhere = empty ? (wider.data?.distinct ?? 0) : 0;
   // Con una CVE aperta il titolo è il suo codice, non quello dello strumento di ricerca.
   // Chi vede solo le sue non ha un «elenco completo»: il titolo è quello della pagina.
   const titolo = !canRead
@@ -1516,21 +1483,27 @@ export function VulnerabilitiesPage() {
               className={`${showFilters ? "flex" : "max-md:hidden md:flex"} flex-col gap-2.5 border-b border-hair pb-4`}
             >
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1.2fr)_auto]">
-                <label className="flex flex-col gap-1">
-                  <span className="label text-muted">{tr("governance.requirements.team")}</span>
-                  <Select className="field py-1.5" value={team} onChange={(e) => setTeam(e.target.value)}>
-                    <option value="">{tr("governance.vulnerabilities.tutti_i_team")}</option>
-                    <option value="none">{tr("governance.vulnerabilities.no_team")}</option>
-                    {d?.filters.teams.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
-                      </option>
-                    ))}
-                  </Select>
-                </label>
+                {everyFilter && (
+                  <label className="flex flex-col gap-1">
+                    <span className="label text-muted">{tr("governance.requirements.team")}</span>
+                    <Select className="field py-1.5" value={team} onChange={(e) => setTeam(e.target.value)}>
+                      <option value="">{tr("governance.vulnerabilities.tutti_i_team")}</option>
+                      <option value="none">{tr("governance.vulnerabilities.no_team")}</option>
+                      {d?.filters.teams.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </label>
+                )}
                 <label className="flex flex-col gap-1">
                   <span className="label text-muted">{tr("governance.requirements.applicazione")}</span>
-                  <Select className="field py-1.5" value={app} onChange={(e) => setApp(e.target.value)}>
+                  <Select
+                    className="field py-1.5"
+                    value={d?.filters.applications.find((t) => t.key === app)?.id ?? app}
+                    onChange={(e) => filter({ app: e.target.value || undefined })}
+                  >
                     <option value="">{tr("governance.vulnerabilities.all_applications")}</option>
                     {d?.filters.applications.map((t) => (
                       <option key={t.id} value={t.id}>
@@ -1539,8 +1512,8 @@ export function VulnerabilitiesPage() {
                     ))}
                   </Select>
                 </label>
-                <SourceFilter origine={origine} setSource={setSource} />
-                {view === "list" && <KindFilter value={kind} onChange={setKind} />}
+                {everyFilter && <SourceFilter origine={origine} setSource={setSource} />}
+                {view === "list" && <KindFilter value={kind} onChange={(k) => filter({ category: k || undefined })} />}
                 <label className="flex flex-col gap-1">
                   <span className="label text-muted">{tr("governance.risks.cerca")}</span>
                   <input
@@ -1551,67 +1524,70 @@ export function VulnerabilitiesPage() {
                     onChange={(e) => setTyped(e.target.value)}
                   />
                 </label>
-                <div className="flex flex-col justify-end gap-1.5 pb-1 text-[13px]">
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      className="size-4"
-                      checked={mine}
-                      onChange={(e) => setMine(e.target.checked)}
-                    />
-                    {tr("governance.vulnerabilities.only_those_assigned_to_me")}
-                  </label>
-                  <label className="flex items-center gap-2" title={tr("vulnerabilities.kev.title")}>
-                    <input
-                      type="checkbox"
-                      className="size-4"
-                      checked={kev}
-                      onChange={(e) => setKev(e.target.checked)}
-                    />
-                    {tr("vulnerabilities.filtro.only_exploited")}
-                  </label>
-                </div>
-              </div>
-              <div
-                className="flex flex-wrap items-center gap-2"
-                role="group"
-                aria-label={tr("governance.vulnerabilities.gravita")}
-              >
-                <span className="label text-muted">{tr("governance.vulnerabilities.gravita")}</span>
-                {SEVERITIES.map((key) => ({ key, label: SEV_NAME[key] })).map((s) => {
-                  const on = sevs.includes(s.key);
-                  return (
-                    <button
-                      key={s.key}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => setSevs((v) => (on ? v.filter((x) => x !== s.key) : [...v, s.key]))}
-                      className={`inline-flex cursor-pointer items-center gap-1.5 border px-2 py-1 text-[12.5px] font-semibold ${on ? "border-accent bg-sel text-accent" : "border-hair bg-transparent text-fg"}`}
-                    >
-                      <span aria-hidden="true" className={`inline-block size-2.5 ${SEV_MARK[s.key]}`} />
-                      {s.label}
-                    </button>
-                  );
-                })}
-                {filtered && (
-                  <button
-                    type="button"
-                    className="ml-1 text-[12.5px] text-muted underline hover:text-fg"
-                    onClick={() => {
-                      setTeam("");
-                      setApp("");
-                      setSevs([]);
-                      setTyped("");
-                      setMine(false);
-                      setKev(false);
-                      setSource(baseSource);
-                      if (kind) setKind("");
-                    }}
-                  >
-                    {tr("governance.vulnerabilities.reset_filters")}
-                  </button>
+                {everyFilter && (
+                  <div className="flex flex-col justify-end gap-1.5 pb-1 text-[13px]">
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        className="size-4"
+                        checked={mine}
+                        onChange={(e) => setMine(e.target.checked)}
+                      />
+                      {tr("governance.vulnerabilities.only_those_assigned_to_me")}
+                    </label>
+                    <label className="flex items-center gap-2" title={tr("vulnerabilities.kev.title")}>
+                      <input
+                        type="checkbox"
+                        className="size-4"
+                        checked={kev}
+                        onChange={(e) => setKev(e.target.checked)}
+                      />
+                      {tr("vulnerabilities.filtro.only_exploited")}
+                    </label>
+                  </div>
                 )}
               </div>
+              {everyFilter && (
+                <div
+                  className="flex flex-wrap items-center gap-2"
+                  role="group"
+                  aria-label={tr("governance.vulnerabilities.gravita")}
+                >
+                  <span className="label text-muted">{tr("governance.vulnerabilities.gravita")}</span>
+                  {SEVERITIES.map((key) => {
+                    const on = sevs.includes(key);
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() =>
+                          filter({ severity: (on ? sevs.filter((x) => x !== key) : [...sevs, key]).join(",") })
+                        }
+                        className={`inline-flex cursor-pointer items-center gap-1.5 border px-2 py-1 text-[12.5px] font-semibold ${on ? "border-accent bg-sel text-accent" : "border-hair bg-transparent text-fg"}`}
+                      >
+                        <span aria-hidden="true" className={`inline-block size-2.5 ${SEV_MARK[key]}`} />
+                        {SEV_NAME[key]}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {filtered && (
+                <button
+                  type="button"
+                  className="self-start text-[12.5px] text-muted underline hover:text-fg"
+                  onClick={() => {
+                    setTeam("");
+                    setTyped("");
+                    setMine(false);
+                    setKev(false);
+                    rewrite(withoutFilters(search, origine));
+                  }}
+                >
+                  {tr("governance.vulnerabilities.reset_filters")}
+                </button>
+              )}
               {view === "list" && (
                 <div className="flex flex-col gap-1 md:flex-row md:flex-wrap md:items-center md:gap-x-4">
                   <ChosenEnvironment env={env} setEnv={setEnv} envs={envs} />
@@ -1657,12 +1633,12 @@ export function VulnerabilitiesPage() {
         {view === "cve" && (
           <PerCVE
             base={{ ...base, kev }}
-            stage={cveStage}
-            setStage={setCveStage}
+            stage={(search.stage ?? "") as CVEStage}
+            setStage={(x) => filter({ stage: x || undefined })}
             due={cveDue}
             setDue={setCveDue}
-            sort={cveSort}
-            setSort={setCveSort}
+            sort={(search.sort ?? "") as CVEFilters["sort"]}
+            setSort={(x) => filter({ sort: x || undefined })}
             soon={soon}
             openCve={openCve}
             onOpen={(c) => go("cve", c)}
@@ -1681,7 +1657,7 @@ export function VulnerabilitiesPage() {
                     key={t.key}
                     type="button"
                     aria-pressed={stage === t.key}
-                    onClick={() => setStage(t.key)}
+                    onClick={() => filter({ stage: t.key === "open" ? undefined : t.key })}
                     className={`cursor-pointer border px-2.5 py-1 text-[12.5px] font-semibold ${stage === t.key ? "border-accent bg-sel text-accent" : "border-hair bg-transparent text-fg"}`}
                   >
                     {t.label}
@@ -1701,7 +1677,11 @@ export function VulnerabilitiesPage() {
               )}
               <label className="flex items-center gap-2 text-[12.5px]">
                 <span className="label text-muted">{tr("governance.vulnerabilities.ordina")}</span>
-                <Select className="field w-auto py-1" value={sort} onChange={(e) => setSort(e.target.value)}>
+                <Select
+                  className="field w-auto py-1"
+                  value={sort}
+                  onChange={(e) => filter({ sort: e.target.value || undefined })}
+                >
                   <option value="">{tr("governance.vulnerabilities.per_deadline")}</option>
                   <option value="severity">{tr("governance.vulnerabilities.per_severity")}</option>
                   <option value="age">{tr("governance.vulnerabilities.per_age")}</option>
@@ -1744,12 +1724,27 @@ export function VulnerabilitiesPage() {
                 </span>
               </label>
             )}
-            {list.data && items.length === 0 && (
-              <p className="m-0 py-6 text-muted">
-                {stage === "open" && !filtered && !due
-                  ? tr("governance.vulnerabilities.no_vulnerability_to_fix_the")
-                  : tr("governance.vulnerabilities.no_vulnerability_with_these_filters")}
-              </p>
+            {empty && (
+              <div className="flex flex-col items-start gap-2 py-6 text-muted" data-testid="vulnerabilita-vuote">
+                <p className="m-0">
+                  {stage === "open" && !filtered && !due && !elsewhere
+                    ? tr("governance.vulnerabilities.no_vulnerability_to_fix_the")
+                    : tr("governance.vulnerabilities.no_vulnerability_with_these_filters")}
+                  {elsewhere > 0 && ` ${tr("governance.vulnerabilities.elsewhere", { count: elsewhere })}`}
+                </p>
+                {elsewhere > 0 && (
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      setEnv(ALL_ENVS);
+                      setSource("");
+                    }}
+                  >
+                    {tr("governance.vulnerabilities.look_everywhere")}
+                  </button>
+                )}
+              </div>
             )}
             <ul className="m-0 flex list-none flex-col p-0">
               {righe.map(({ principale: it, altri }) => (

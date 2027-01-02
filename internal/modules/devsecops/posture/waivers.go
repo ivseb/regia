@@ -45,7 +45,7 @@ func (b *builder) waivers(ctx context.Context) error {
 		w := Waiver{ID: r.ID, Key: waiverKey(r.Number), Application: *b.sc.byID[r.ApplicationID], Reason: r.Reason, Compensating: r.Compensating,
 			Until: r.Until.Format(time.DateOnly), DaysLeft: days(today, r.Until), AskedDays: days(r.RequestedAt, r.Until), MaxDays: pol.MaxExceptionDays,
 			Pending: r.Status == "pending", Plan: r.Kind == vulns.KindPlan, Worst: severities[r.Worst], Exploited: r.Kev, NewlyExploited: r.NewlyExploited, CVEs: r.Cves, Packages: r.Packages,
-			RequestedBy: r.RequestedBy, RequestedAt: r.RequestedAt, Renewals: int(r.RenewalCount), Renewing: r.Renewing, Waiting: []string{},
+			RequestedBy: r.RequestedBy, ByYou: b.isYou(r.RequestedByID), RequestedAt: r.RequestedAt, Renewals: int(r.RenewalCount), Renewing: r.Renewing, Waiting: []string{},
 			Then: append([]string{}, r.NextSteps...), Ask: b.byKey[askKey{AskWaiver, r.ID}]}
 		if !w.Pending {
 			w.LostProtection = lost[r.ID]

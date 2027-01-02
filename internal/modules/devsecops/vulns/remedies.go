@@ -80,8 +80,6 @@ type RemedyList struct {
 	// Findings: le vulnerabilità da correggere considerate; WithFix quelle con una correzione.
 	Findings int `json:"findings"`
 	WithFix  int `json:"with_fix"`
-	// Truncated: ce n'erano più di quante se ne leggono.
-	Truncated bool `json:"truncated"`
 	// Manual: i rilievi inseriti a mano (penetration test, audit) da correggere con gli stessi
 	// filtri. Non hanno un pacchetto né una versione: nessun rimedio li raggruppa.
 	Manual int `json:"manual"`

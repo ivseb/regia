@@ -50,7 +50,7 @@ export function Priority({ mine }: { mine: boolean }) {
         </span>
       </Link>
       {canVuln && (
-        <Link to="/devsecops/vulnerabilities" className={style}>
+        <Link to="/devsecops/vulnerabilities" search={{ exposure: "open", mine: mine || undefined }} className={style}>
           <strong>{tr("oversight.open")}</strong>
           <b className="text-[24px] tabular">{v.data?.open ?? "—"}</b>
           <span className="text-muted">

@@ -35,7 +35,7 @@ export function TodoOverview({ data }: { data: Todo }) {
               <span className="font-semibold text-danger">{t("todo.unowned.critical", { count: u.critical })}</span>
             </>
           )}{" "}
-          <Link to="/devsecops/vulnerabilities" className="text-accent underline">
+          <Link to="/devsecops/vulnerabilities" search={{ unowned: true }} className="text-accent underline">
             {t("todo.unowned.link")}
           </Link>
         </p>

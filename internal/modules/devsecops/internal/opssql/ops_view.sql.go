@@ -107,7 +107,7 @@ where (ae.id is null or ae.confidential_root_id is null or conf_viewer_ok(ae.con
   and ($4::text = '' or r.service_id::text = $4::text or lower(sv.name) = lower($4::text))
   and ($5::text = '' or r.application_element_id::text = $5::text or r.application_element_id = (select element_ref_id($5::text)))
   and ($6::text = '' or r.finding_id::text = $6::text)
-  and ($7::text = '' or (lower(sv.name) like $8::text or lower(coalesce(ae.title, '')) like $8::text
+  and ($7::text = '' or (lower(sv.name) like $8::text or lower(coalesce(ae.title, '')) like $8::text or lower(coalesce(ae.ref, '')) like $8::text
     or lower(r.cve) like $8::text or lower(r.package) like $8::text or ('op-' || r.number) = lower($7::text)))
 `
 
@@ -169,7 +169,7 @@ where (ae.id is null or ae.confidential_root_id is null or conf_viewer_ok(ae.con
   and ($4::text = '' or r.service_id::text = $4::text or lower(sv.name) = lower($4::text))
   and ($5::text = '' or r.application_element_id::text = $5::text or r.application_element_id = (select element_ref_id($5::text)))
   and ($6::text = '' or r.finding_id::text = $6::text)
-  and ($7::text = '' or (lower(sv.name) like $8::text or lower(coalesce(ae.title, '')) like $8::text
+  and ($7::text = '' or (lower(sv.name) like $8::text or lower(coalesce(ae.title, '')) like $8::text or lower(coalesce(ae.ref, '')) like $8::text
     or lower(r.cve) like $8::text or lower(r.package) like $8::text or ('op-' || r.number) = lower($7::text)))
   and ($9::text = '' or case $9::text
     when 'active' then r.status in ('checking','running')
@@ -302,7 +302,7 @@ where (ae.id is null or ae.confidential_root_id is null or conf_viewer_ok(ae.con
   and ($4::text = '' or r.service_id::text = $4::text or lower(sv.name) = lower($4::text))
   and ($5::text = '' or r.application_element_id::text = $5::text or r.application_element_id = (select element_ref_id($5::text)))
   and ($6::text = '' or r.finding_id::text = $6::text)
-  and ($7::text = '' or (lower(sv.name) like $8::text or lower(coalesce(ae.title, '')) like $8::text
+  and ($7::text = '' or (lower(sv.name) like $8::text or lower(coalesce(ae.title, '')) like $8::text or lower(coalesce(ae.ref, '')) like $8::text
     or lower(r.cve) like $8::text or lower(r.package) like $8::text or ('op-' || r.number) = lower($7::text)))
   and ($9::text = '' or case $9::text
     when 'active' then r.status in ('checking','running')

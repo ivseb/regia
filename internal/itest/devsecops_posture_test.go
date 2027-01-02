@@ -151,6 +151,9 @@ func (p *postureEnv) waiver(t *testing.T) {
 	if len(w) != 1 || w[0]["pending"] != true || w[0]["can_decide"] != false {
 		t.Fatalf("chi ha chiesto la deroga non la decide: %v", w)
 	}
+	if other := postureList(a.admin.do("GET", posturePath, nil, http.StatusOK), "waivers"); w[0]["by_you"] != true || len(other) != 1 || other[0]["by_you"] != false {
+		t.Errorf("la richiesta è di chi l'ha fatta, e di nessun altro: %v, %v", w, other)
+	}
 	// Con una seconda firma da raccogliere, chi risponde per primo sa che non basta.
 	p.exec(t, "insert into approval_steps select (jsonb_populate_record(st, jsonb_build_object('id', gen_random_uuid(), 'ordinal', st.ordinal + 1))).* from approval_steps st join vuln_exceptions x on x.tenant_id = st.tenant_id and x.approval_request_id = st.request_id where x.tenant_id = $1 and x.id = '"+p.excID+"'")
 	if w := postureList(a.dso.do("GET", posturePath, nil, http.StatusOK), "waivers"); len(w) != 1 || len(w[0]["then"].([]any)) != 1 {

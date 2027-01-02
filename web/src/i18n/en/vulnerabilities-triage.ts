@@ -162,6 +162,9 @@ export default {
   "vulnerabilities.ritiro.conferma": "Withdraw the statement",
   "vulnerabilities.registro.titolo": "Triage statements",
   "vulnerabilities.registro.stato": "Statement status",
+  "vulnerabilities.registro.none_in_state": "No statements in this state.",
+  "vulnerabilities.risk.search": "Search a risk by key or title",
+  "vulnerabilities.risk.none": "No risk matches this text.",
   "vulnerabilities.registro.none": "No statements.",
   "vulnerabilities.registro.nessuna": "No statements. They are written from the «By CVE» view, by opening a CVE.",
   "vulnerabilities.esito.waiting": {

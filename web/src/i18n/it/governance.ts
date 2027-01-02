@@ -1504,6 +1504,13 @@ export default {
   "governance.vulnerabilities.no_exception": "Nessuna eccezione.",
   "governance.vulnerabilities.no_exception_requested_from":
     "Nessuna eccezione. Si chiedono dall'elenco, selezionando le vulnerabilità da accettare.",
+  "governance.vulnerabilities.no_exception_in_status": "Nessuna eccezione in questo stato.",
+  "governance.vulnerabilities.renewed": "rinnovata",
+  "governance.vulnerabilities.elsewhere": {
+    one: "Ce n'è una in un'altra origine o in un altro ambiente.",
+    other: "Ce ne sono {count} in altre origini o in altri ambienti.",
+  },
+  "governance.vulnerabilities.look_everywhere": "Guarda tutte le origini e tutti gli ambienti",
   "governance.vulnerabilities.no_vulnerability_with_these_filters": "Nessuna vulnerabilità con questi filtri.",
   "governance.vulnerabilities.no_vulnerability_to_fix_the":
     "Nessuna vulnerabilità da correggere. I report delle pipeline sulle versioni in produzione le portano qui.",

@@ -73,10 +73,14 @@ func TestVulnerabilitiesThreeNumbersOneCount(t *testing.T) {
 	// assegnato, quindi sono tutte quelle importanti da correggere o senza correzione; le già corrette no.
 	num := func(v any) int { f, _ := v.(float64); return int(f) }
 	iv := admin.do("GET", "/api/v1/devsecops/interventions", nil, http.StatusOK)
-	tutte, toManage := 0, 0
+	tutte, toManage, unowned := 0, 0, 0
 	for _, x := range list(iv["items"]) {
 		it := obj(x)
 		tutte += num(it["distinct"])
+		unowned += num(it["unowned_distinct"])
+		if num(it["unowned"]) < num(it["unowned_distinct"]) {
+			t.Errorf("riga con meno vulnerabilità senza responsabile di quante ne conta nel totale: %v", it)
+		}
 		if (it["state"] == "todo" || it["state"] == "nofix") && it["important"] == true {
 			toManage += num(it["distinct"])
 		}
@@ -88,6 +92,10 @@ func TestVulnerabilitiesThreeNumbersOneCount(t *testing.T) {
 	}
 	if pagina == 0 || daFare != pagina || pagina != toManage {
 		t.Errorf("senza responsabile: Da fare %d, pagina %d, righe da gestire %d: devono coincidere e non essere zero", daFare, pagina, toManage)
+	}
+	// Il collegamento di «Da fare» apre le sole righe senza responsabile: sommate fanno quel numero.
+	if unowned != daFare {
+		t.Errorf("le righe senza responsabile sommano %d, Da fare dice %d", unowned, daFare)
 	}
 	// L'elenco per CVE conta le CVE diverse (una per servizio qui): quante sono in tutte le righe della pagina.
 	cves := admin.do("GET", "/api/v1/devsecops/vuln/cves", nil, http.StatusOK)

@@ -29,7 +29,7 @@ func (b *builder) closures(ctx context.Context) error {
 		}
 		at[r.ID] = len(b.out.Closures)
 		c := Closure{ID: r.ID, Kind: vulns.ClosureStatement, Applications: []Application{app}, Problem: r.Cve, Package: r.Package, Justification: r.Justification,
-			Note: r.Note, Worst: severities[r.Worst], Exploited: r.Kev, Author: r.Author, At: r.CreatedAt}
+			Note: r.Note, Worst: severities[r.Worst], Exploited: r.Kev, Author: r.Author, ByYou: b.isYou(r.CreatedBy), At: r.CreatedAt}
 		c.CanDecide, c.ByAdmin = vulns.MayConfirm(b.actor, r.CreatedBy)
 		b.out.Closures = append(b.out.Closures, c)
 	}
@@ -39,7 +39,7 @@ func (b *builder) closures(ctx context.Context) error {
 	}
 	for _, r := range positives {
 		c := Closure{ID: r.ID, Kind: vulns.ClosureFalsePositive, Applications: []Application{*b.sc.byID[r.ApplicationID]}, Problem: r.Problem, Package: r.Package,
-			Summary: r.Summary, Note: r.Note, Worst: severities[r.Worst], Exploited: r.Kev, Author: r.Author, At: r.RequestedAt.Time}
+			Summary: r.Summary, Note: r.Note, Worst: severities[r.Worst], Exploited: r.Kev, Author: r.Author, ByYou: b.isYou(r.RequestedBy), At: r.RequestedAt.Time}
 		c.CanDecide, c.ByAdmin = vulns.MayConfirm(b.actor, r.RequestedBy)
 		b.out.Closures = append(b.out.Closures, c)
 	}

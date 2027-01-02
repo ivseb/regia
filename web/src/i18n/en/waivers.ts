@@ -45,7 +45,7 @@ export default {
   "waivers.scadenze.f.anyTime": "No limit",
   "waivers.scadenze.f.days": { one: "{count} day", other: "{count} days" },
   "waivers.scadenze.f.body": "Body",
-  "waivers.scadenze.f.bodyHint": "Name or type of the body",
+  "waivers.scadenze.f.bodyGone": "A body with nothing due",
   "waivers.scadenze.emptyTitle": "No deadlines",
   "waivers.scadenze.nothingYet":
     "Here you find what is due, in date order: waivers, risk reviews, acceptance conditions.",

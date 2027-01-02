@@ -88,6 +88,9 @@ func (p *postureEnv) falsePositive(t *testing.T) {
 	if c["can_decide"] == true {
 		t.Error("chi ha dichiarato non è la seconda persona")
 	}
+	if c["by_you"] != true || p.closure(t, a.admin)["by_you"] != false {
+		t.Error("la dichiarazione è di chi l'ha fatta, e di nessun altro")
+	}
 	path := closuresPath + "false_positive/" + c["id"].(string) + "/decision"
 	a.dso.doRaw("POST", path, map[string]any{"accept": true}).expect(t, http.StatusForbidden)
 	a.viewer.doRaw("POST", path, map[string]any{"accept": true}).expect(t, http.StatusForbidden)
@@ -115,6 +118,9 @@ func (p *postureEnv) notAffected(t *testing.T) {
 		t.Fatalf("la dichiarazione doveva aspettare la seconda persona: %v, %s", r, p.stage(p.webFindID))
 	}
 	c := p.closure(t, a.admin)
+	if c["by_you"] != false || p.closure(t, a.dso)["by_you"] != true {
+		t.Error("il «non ci riguarda» è di chi l'ha scritto, e di nessun altro")
+	}
 	path := closuresPath + "statement/" + c["id"].(string) + "/decision"
 	a.dso.doRaw("POST", path, map[string]any{"accept": true}).expect(t, http.StatusForbidden)
 	a.admin.do("POST", path, map[string]any{"accept": true}, http.StatusOK)

@@ -975,7 +975,9 @@ export function Fixes({
         )}
         {list.data && items.length === 0 && (
           <p className="m-0 py-6 text-muted">
-            {stage === "pending" ? tr("vulnerabilities.fx.none_to_sign") : tr("vulnerabilities.fx.nessuna")}
+            {stage === "pending" && !verdict && !base.q && !base.application
+              ? tr("vulnerabilities.fx.none_to_sign")
+              : tr("vulnerabilities.fx.nessuna")}
           </p>
         )}
         {/* Una correzione aperta dall'indirizzo ma fuori da questo elenco: il dettaglio sta in alto. */}

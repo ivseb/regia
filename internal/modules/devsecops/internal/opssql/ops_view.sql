@@ -26,7 +26,7 @@ where (ae.id is null or ae.confidential_root_id is null or conf_viewer_ok(ae.con
   and (sqlc.arg(service)::text = '' or r.service_id::text = sqlc.arg(service)::text or lower(sv.name) = lower(sqlc.arg(service)::text))
   and (sqlc.arg(application)::text = '' or r.application_element_id::text = sqlc.arg(application)::text or r.application_element_id = (select element_ref_id(sqlc.arg(application)::text)))
   and (sqlc.arg(finding)::text = '' or r.finding_id::text = sqlc.arg(finding)::text)
-  and (sqlc.arg(search)::text = '' or (lower(sv.name) like sqlc.arg(search_like)::text or lower(coalesce(ae.title, '')) like sqlc.arg(search_like)::text
+  and (sqlc.arg(search)::text = '' or (lower(sv.name) like sqlc.arg(search_like)::text or lower(coalesce(ae.title, '')) like sqlc.arg(search_like)::text or lower(coalesce(ae.ref, '')) like sqlc.arg(search_like)::text
     or lower(r.cve) like sqlc.arg(search_like)::text or lower(r.package) like sqlc.arg(search_like)::text or ('op-' || r.number) = lower(sqlc.arg(search)::text)));
 
 -- name: OpsRequestTotal :one
@@ -43,7 +43,7 @@ where (ae.id is null or ae.confidential_root_id is null or conf_viewer_ok(ae.con
   and (sqlc.arg(service)::text = '' or r.service_id::text = sqlc.arg(service)::text or lower(sv.name) = lower(sqlc.arg(service)::text))
   and (sqlc.arg(application)::text = '' or r.application_element_id::text = sqlc.arg(application)::text or r.application_element_id = (select element_ref_id(sqlc.arg(application)::text)))
   and (sqlc.arg(finding)::text = '' or r.finding_id::text = sqlc.arg(finding)::text)
-  and (sqlc.arg(search)::text = '' or (lower(sv.name) like sqlc.arg(search_like)::text or lower(coalesce(ae.title, '')) like sqlc.arg(search_like)::text
+  and (sqlc.arg(search)::text = '' or (lower(sv.name) like sqlc.arg(search_like)::text or lower(coalesce(ae.title, '')) like sqlc.arg(search_like)::text or lower(coalesce(ae.ref, '')) like sqlc.arg(search_like)::text
     or lower(r.cve) like sqlc.arg(search_like)::text or lower(r.package) like sqlc.arg(search_like)::text or ('op-' || r.number) = lower(sqlc.arg(search)::text)))
   and (sqlc.arg(status_group)::text = '' or case sqlc.arg(status_group)::text
     when 'active' then r.status in ('checking','running')
@@ -68,7 +68,7 @@ where (ae.id is null or ae.confidential_root_id is null or conf_viewer_ok(ae.con
   and (sqlc.arg(service)::text = '' or r.service_id::text = sqlc.arg(service)::text or lower(sv.name) = lower(sqlc.arg(service)::text))
   and (sqlc.arg(application)::text = '' or r.application_element_id::text = sqlc.arg(application)::text or r.application_element_id = (select element_ref_id(sqlc.arg(application)::text)))
   and (sqlc.arg(finding)::text = '' or r.finding_id::text = sqlc.arg(finding)::text)
-  and (sqlc.arg(search)::text = '' or (lower(sv.name) like sqlc.arg(search_like)::text or lower(coalesce(ae.title, '')) like sqlc.arg(search_like)::text
+  and (sqlc.arg(search)::text = '' or (lower(sv.name) like sqlc.arg(search_like)::text or lower(coalesce(ae.title, '')) like sqlc.arg(search_like)::text or lower(coalesce(ae.ref, '')) like sqlc.arg(search_like)::text
     or lower(r.cve) like sqlc.arg(search_like)::text or lower(r.package) like sqlc.arg(search_like)::text or ('op-' || r.number) = lower(sqlc.arg(search)::text)))
   and (sqlc.arg(status_group)::text = '' or case sqlc.arg(status_group)::text
     when 'active' then r.status in ('checking','running')

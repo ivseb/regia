@@ -12,6 +12,7 @@ import { ErrorNote, Loading } from "../../components/ui";
 import { AssignFinding } from "./Assign";
 import { Apri, Azione, ServiceName, Panel, Scelta, Sezione, giorno, gravi } from "./parts";
 import { environmentName } from "../../components/environments";
+import { byGroup, inGroups } from "./decideGroups";
 
 type Gruppo = "urgenza" | "prodotto" | "responsabile" | "fornitore";
 
@@ -202,6 +203,13 @@ function Fai({ d, primary }: { d: Decisione; primary: boolean }): ReactNode {
   );
 }
 
+/** Il nome del gruppo di una voce. */
+function groupName(x: Decisione, per: Gruppo): string {
+  if (per === "prodotto") return x.application ?? x.service;
+  if (per === "responsabile") return x.team ?? tr("panels.dec.no_team");
+  return x.supplier ?? (x.origin === "third_party" ? tr("environments.origine.third_party") : tr("panels.dec.interno"));
+}
+
 export function DeciderePage() {
   const [per, setPer] = useState<Gruppo>("urgenza");
   const [mine, setMine] = useState(false);
@@ -216,7 +224,11 @@ export function DeciderePage() {
   const found = (d?.items ?? []).filter((x) =>
     [x.application, x.service, x.team, x.supplier].join(" ").toLocaleLowerCase().includes(query),
   );
-  const page = usePages(found, JSON.stringify([per, filter, mine]));
+  // L'ordine per gruppo viene prima del taglio in pagine; quello per urgenza è già del server.
+  const page = usePages(
+    per === "urgenza" ? found : inGroups(found, (x) => groupName(x, per)),
+    JSON.stringify([per, filter, mine]),
+  );
   const gruppi = useMemo<{ key: string; title: string; items: Decisione[] }[]>(() => {
     const items = page.items;
     if (per === "urgenza") {
@@ -225,18 +237,7 @@ export function DeciderePage() {
         { key: "altre", title: tr("panels.dec.altre"), items: items.filter((x) => !x.urgent) },
       ].filter((g) => g.items.length > 0);
     }
-    const nome = (x: Decisione) =>
-      per === "prodotto"
-        ? (x.application ?? x.service)
-        : per === "responsabile"
-          ? (x.team ?? tr("panels.dec.no_team"))
-          : (x.supplier ??
-            (x.origin === "third_party" ? tr("environments.origine.third_party") : tr("panels.dec.interno")));
-    const by = new Map<string, Decisione[]>();
-    for (const x of items) by.set(nome(x), [...(by.get(nome(x)) ?? []), x]);
-    return [...by]
-      .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([title, list]) => ({ key: title, title, items: list }));
+    return [...byGroup(items, (x) => groupName(x, per))].map(([title, list]) => ({ key: title, title, items: list }));
   }, [page.items, per]);
   return (
     <Panel title={tr("panels.toDecide")} testid="pannello-decidere">

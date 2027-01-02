@@ -18,7 +18,7 @@ where (sqlc.arg(status_mode)::text = 'all'
   and (sqlc.arg(verdict)::text = '' or fa.verdict = sqlc.arg(verdict)::text)
   and (sqlc.arg(application)::text = '' or (fa.application_element_id::text = sqlc.arg(application)::text or ae.id = (select element_ref_id(sqlc.arg(application)::text))))
   and (sqlc.arg(service)::text = '' or (fa.service_id::text = sqlc.arg(service)::text or lower(sv.name) = lower(sqlc.arg(service)::text)))
-  and (sqlc.arg(q_like)::text = '' or (lower(sv.name) like sqlc.arg(q_like)::text or lower(coalesce(ae.title, '')) like sqlc.arg(q_like)::text or lower(fa.ref) like sqlc.arg(q_like)::text
+  and (sqlc.arg(q_like)::text = '' or (lower(sv.name) like sqlc.arg(q_like)::text or lower(coalesce(ae.title, '')) like sqlc.arg(q_like)::text or lower(coalesce(ae.ref, '')) like sqlc.arg(q_like)::text or lower(fa.ref) like sqlc.arg(q_like)::text
        or exists (select 1 from unnest(fa.fixed) x where lower(x) like sqlc.arg(q_like)::text) or ('fx-' || fa.number) = lower(sqlc.arg(q_exact)::text)))
 order by (fa.status not in ('failed','abandoned','withdrawn') and not fa.rejected and fa.verdict <> 'green'
 	and array_position(array['green','yellow','red'], fa.verdict) > array_position(array['green','yellow','red'], fa.approved_level)) desc, array_position(array['green','yellow','red'], fa.verdict) desc, fa.updated_at desc, fa.id desc
@@ -40,7 +40,7 @@ where (sqlc.arg(status_mode)::text = 'all'
   and (sqlc.arg(verdict)::text = '' or fa.verdict = sqlc.arg(verdict)::text)
   and (sqlc.arg(application)::text = '' or (fa.application_element_id::text = sqlc.arg(application)::text or ae.id = (select element_ref_id(sqlc.arg(application)::text))))
   and (sqlc.arg(service)::text = '' or (fa.service_id::text = sqlc.arg(service)::text or lower(sv.name) = lower(sqlc.arg(service)::text)))
-  and (sqlc.arg(q_like)::text = '' or (lower(sv.name) like sqlc.arg(q_like)::text or lower(coalesce(ae.title, '')) like sqlc.arg(q_like)::text or lower(fa.ref) like sqlc.arg(q_like)::text
+  and (sqlc.arg(q_like)::text = '' or (lower(sv.name) like sqlc.arg(q_like)::text or lower(coalesce(ae.title, '')) like sqlc.arg(q_like)::text or lower(coalesce(ae.ref, '')) like sqlc.arg(q_like)::text or lower(fa.ref) like sqlc.arg(q_like)::text
        or exists (select 1 from unnest(fa.fixed) x where lower(x) like sqlc.arg(q_like)::text) or ('fx-' || fa.number) = lower(sqlc.arg(q_exact)::text)));
 
 -- name: FixByRef :one

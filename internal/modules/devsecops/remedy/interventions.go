@@ -69,6 +69,10 @@ type Intervention struct {
 	CVECount    int             `json:"cve_count"`
 	tally       vulns.VulnTally // le CVE della riga, per i totali; nil se la riga è un rilievo solo
 	free        vulns.VulnTally // tra quelle, le CVE che nessuno ha in carico
+	// Unowned: le CVE della riga da gestire che nessuno ha in carico. UnownedDistinct: quelle non già contate in un'altra
+	// riga; sommate danno il conto di «Da fare».
+	Unowned         int `json:"unowned"`
+	UnownedDistinct int `json:"unowned_distinct"`
 	// Important: la riga si mostra di partenza (critiche e alte, rilievi del codice, già corrette, sfruttate); le
 	// medie e basse restano dietro «Anche medie e basse». La regola sta qui, per la pagina e per «Da fare».
 	Important bool `json:"important"`
@@ -107,8 +111,7 @@ type InterventionList struct {
 	Operations *CVEOperations `json:"operations,omitempty"`
 	Items      []Intervention `json:"items"`
 	// Counts: le vulnerabilità diverse per stato.
-	Counts    map[string]int `json:"counts"`
-	Truncated bool           `json:"truncated"`
+	Counts map[string]int `json:"counts"`
 	// Manual: i rilievi inseriti a mano ancora aperti, che non stanno su un servizio.
 	Manual int `json:"manual"`
 	// Unowned: quelle da gestire che nessuno ha in carico, lo stesso conto di «Da fare».
@@ -137,7 +140,7 @@ func (s *Service) InterventionsOf(ctx context.Context, tx pgx.Tx, actor engine.A
 	if !actor.Has(core.PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	board, truncated, err := s.LoadBoard(ctx, tx, actor.MemberID, fl.MatrixFilter)
+	board, err := s.LoadBoard(ctx, tx, actor.MemberID, fl.MatrixFilter)
 	if err != nil {
 		return nil, err
 	}
@@ -149,7 +152,6 @@ func (s *Service) InterventionsOf(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return nil, err
 	}
-	out.Truncated = out.Truncated || truncated
 	if fl.summaryOnly {
 		return out, nil
 	}
@@ -170,7 +172,7 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	out := &InterventionList{Items: []Intervention{}, Counts: map[string]int{}, Truncated: meta.Truncated, Manual: meta.Manual}
+	out := &InterventionList{Items: []Intervention{}, Counts: map[string]int{}, Manual: meta.Manual}
 	now := s.NowUTC()
 
 	fixedVersion, err := fixedVersionLookup(ctx, tx, by)
@@ -412,13 +414,16 @@ func (it *Intervention) important() bool {
 // chiedono niente. È l'unico punto dove si calcola: lo leggono la pagina Vulnerabilità e «Da fare».
 func (l *InterventionList) countUnowned() {
 	seen := map[string]bool{}
-	for _, it := range l.Items {
+	for i := range l.Items {
+		it := &l.Items[i]
 		if !it.Important || it.State != InterventionTodo && it.State != InterventionNoFix {
 			continue
 		}
+		it.Unowned = len(it.free)
 		for id, sev := range it.free {
 			if k := it.ServiceID + "|" + id; !seen[k] {
 				seen[k] = true
+				it.UnownedDistinct++
 				l.Unowned.Open++
 				if sev == "critical" {
 					l.Unowned.Critical++

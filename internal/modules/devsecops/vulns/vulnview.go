@@ -39,6 +39,8 @@ type VulnFilter struct {
 	// KEV: solo le vulnerabilità usate in attacchi nel mondo. CVE: solo questa CVE (anche come alias).
 	KEV bool
 	CVE string
+	// Unassigned: solo quelle che nessuno ha in carico.
+	Unassigned bool
 	// Env: solo le vulnerabilità presenti nella versione che gira in questo ambiente; «*» tutti
 	// gli ambienti. Con un ambiente, «da correggere» comprende anche quelle corrette in
 	// produzione che lì girano ancora (envOpenCond).
@@ -136,7 +138,7 @@ func (b *whereBuilder) searchConds(member string) {
 	}
 	if q := strings.TrimSpace(fl.Q); q != "" {
 		p := arg("%" + strings.ToLower(q) + "%")
-		cond = append(cond, "(lower(f.cve) like "+p+" or lower(coalesce(f.package, '')) like "+p+" or lower(sv.name) like "+p+" or lower(coalesce(ae.title, '')) like "+p+")")
+		cond = append(cond, "(lower(f.cve) like "+p+" or lower(coalesce(f.package, '')) like "+p+" or lower(sv.name) like "+p+" or lower(coalesce(ae.title, '')) like "+p+" or lower(coalesce(ae.ref, '')) like "+p+")")
 	}
 	if fl.KEV {
 		cond = append(cond, "f.kev")
@@ -153,6 +155,9 @@ func (b *whereBuilder) searchConds(member string) {
 	}
 	if fl.Mine && member != "" {
 		cond = append(cond, "f.assignee_id::text = "+arg(member))
+	}
+	if fl.Unassigned {
+		cond = append(cond, "f.assignee_id is null")
 	}
 	if fl.Followed {
 		// Senza membro (un token di servizio) non segue nulla.

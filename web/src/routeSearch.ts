@@ -52,3 +52,75 @@ export function validateListSearch(s: Record<string, unknown>): ListSearch {
     view: s.view === "table" || s.view === "list" ? s.view : undefined,
   };
 }
+
+/** Giorno in forma AAAA-MM-GG che esiste davvero; ogni altra cosa vale «non detto». */
+export function validDay(v: unknown): string | undefined {
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return undefined;
+  // Il 31 febbraio diventa il 3 marzo: un giorno vale solo se riletto è lo stesso.
+  const day = new Date(v + "T00:00:00Z");
+  return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(v) ? v : undefined;
+}
+
+/** Una ricerca scritta a mano nell'indirizzo può sembrare un numero («2024») e il router la legge come tale. */
+const words = (v: unknown) => (typeof v === "number" ? String(v) : searchText(v));
+
+/** Un valore di un elenco chiuso, altrimenti assente: un indirizzo vecchio o scritto a mano non blocca la pagina. */
+const oneOf = <T extends string>(v: unknown, values: readonly T[]) => values.find((x) => x === v);
+
+/** Voci di una campagna di revisione degli accessi; decision «all» = anche quelle già decise. */
+export type CampaignSearch = {
+  q?: string;
+  decision?: "pending" | "keep" | "revoke" | "all";
+  /** L'esito dell'applicazione della decisione. */
+  applied?: string;
+  reviewer?: "none";
+};
+export const validateCampaignSearch = (s: Record<string, unknown>): CampaignSearch => ({
+  q: words(s.q),
+  decision: oneOf(s.decision, ["pending", "keep", "revoke", "all"]),
+  applied: searchText(s.applied),
+  reviewer: oneOf(s.reviewer, ["none"]),
+});
+
+/** Conti di un'applicazione: senza stato, quelli attivi. */
+export type AccountsSearch = { status?: "removed" | "all" };
+export const validateAccountsSearch = (s: Record<string, unknown>): AccountsSearch => ({
+  status: oneOf(s.status, ["removed", "all"]),
+});
+
+export type DeadlinesSearch = { kind?: string; status?: string; body?: string; within?: number };
+export const validateDeadlinesSearch = (s: Record<string, unknown>): DeadlinesSearch => ({
+  kind: searchText(s.kind),
+  status: searchText(s.status),
+  body: searchText(s.body),
+  within: [30, 60, 90, 180].find((d) => d === Number(s.within)),
+});
+
+/** Registro di audit: gli stessi nomi dell'API; area ed entity_id arrivano anche da «Ultime modifiche qui». */
+export type AuditSearch = {
+  action?: string;
+  area?: string;
+  actor?: string;
+  from?: string;
+  to?: string;
+  entity_type?: string;
+  entity_id?: string;
+};
+export const validateAuditSearch = (s: Record<string, unknown>): AuditSearch => ({
+  action: searchText(s.action),
+  area: searchText(s.area),
+  actor: searchText(s.actor),
+  from: validDay(s.from),
+  to: validDay(s.to),
+  entity_type: searchText(s.entity_type),
+  entity_id: searchText(s.entity_id),
+});
+
+/** Filtri di «Persone»: group vale «none» per chi non è in nessun gruppo. */
+export type PeopleSearch = { q?: string; unit?: string; group?: string; status?: "active" | "invited" | "suspended" };
+export const validatePeopleSearch = (s: Record<string, unknown>): PeopleSearch => ({
+  q: words(s.q),
+  unit: searchText(s.unit),
+  group: searchText(s.group),
+  status: oneOf(s.status, ["active", "invited", "suspended"]),
+});

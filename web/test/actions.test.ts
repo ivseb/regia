@@ -2,8 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Action, Actions, Run } from "../src/api/actionsApi.ts";
-import type { App, Waiver } from "../src/api/postureApi.ts";
-import { byTurn, chosen, entries, progress, targetOf, validateActions } from "../src/lib/actions.ts";
+import type { App, Closure, Waiver } from "../src/api/postureApi.ts";
+import { actionAreas, byTurn, chosen, entries, progress, targetOf, validateActions } from "../src/lib/actions.ts";
 
 const app = (id: string, area = "A"): App =>
   ({ id, key: id, title: `App ${id}`, area_id: area, area, team: "", lead: "Rossi" }) as App;
@@ -99,6 +99,39 @@ test("filtri: testo, area e chi l'ha chiesta", () => {
     ["uno"],
   );
   assert.deepEqual(validateActions({ by: "altri", q: "" }), { q: undefined, area: undefined, by: undefined });
+});
+
+test("requests still waiting for an answer belong to who made them", () => {
+  const waiver = (id: string, by_you: boolean) =>
+    ({ id, application: app("w"), by_you, packages: [], requested_at: "2026-12-01" }) as unknown as Waiver;
+  const closure = (id: string, by_you: boolean) =>
+    ({ id, applications: [app("c")], by_you, at: "2026-12-01" }) as unknown as Closure;
+  const list = entries(
+    all({ waivers: [waiver("w1", true), waiver("w2", false)], closures: [closure("c1", true), closure("c2", false)] }),
+  );
+  assert.deepEqual(
+    chosen(list, { by: "me" }).map((e) => e.id),
+    ["w1", "c1"],
+  );
+});
+
+test("search and area look at every application and package of an entry", () => {
+  const closure = {
+    id: "c1",
+    applications: [app("uno", "A"), app("due", "B")],
+    problem: "CVE-2026-1234",
+    package: "log4j-core",
+    at: "2026-12-01",
+  } as unknown as Closure;
+  const list = entries(all({ closures: [closure], runs: [{ ...run("r1", "failed"), package: "spring-web" } as Run] }));
+  const found = (s: Parameters<typeof chosen>[1]) => chosen(list, s).map((e) => e.id);
+  for (const q of ["log4j", "cve-2026-1234", "App due", "App uno"]) assert.deepEqual(found({ q }), ["c1"], q);
+  assert.deepEqual(found({ q: "spring" }), ["r1"]);
+  assert.deepEqual(found({ area: "B" }), ["c1"]);
+  assert.deepEqual(
+    actionAreas(list).map((a) => a.id),
+    ["A", "B"],
+  );
 });
 
 test("i passi: una correzione finisce con il controllo, una domanda con la lettura", () => {

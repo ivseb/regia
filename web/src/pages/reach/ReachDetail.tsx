@@ -40,7 +40,11 @@ export function ReachDetail({ a, d, secures, onClose }: Props) {
       <Advice application={a.application.id} />
       <div className="flex flex-wrap items-center gap-2 border-t border-hair pt-3">
         {secures && <AskFix a={a} d={d} />}
-        <Link to="/devsecops/vulnerabilities" search={{ q: a.application.key }} className="btn no-underline">
+        <Link
+          to="/devsecops/vulnerabilities"
+          search={{ view: "list", app: a.application.id }}
+          className="btn no-underline"
+        >
           {t("reach.d.all")}
         </Link>
       </div>

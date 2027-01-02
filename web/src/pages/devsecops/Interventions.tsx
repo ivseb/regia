@@ -357,7 +357,14 @@ function Rows({ stato, items }: { stato: InterventionStatus; items: Intervento[]
 
 const PRIME = 40;
 
-export type InterventionsSearch = { app?: string; all?: boolean; category?: string };
+export type InterventionsSearch = {
+  app?: string;
+  all?: boolean;
+  category?: string;
+  exposure?: "open";
+  mine?: boolean;
+  unowned?: boolean;
+};
 /** Le righe di un tipo: librerie, prodotti di terzi e versioni nuove parlano tutte di librerie. */
 const ofKind = (i: Intervento, k: string) =>
   !k || i.kind === k || (k === "library" && !IN_CODE.includes(i.kind) && i.kind !== "image" && i.kind !== "manual");
@@ -370,7 +377,10 @@ export function InterventiPage({
   onSearch: (s: InterventionsSearch) => void;
 }) {
   const only = !featureOn(useMe().data, "operations");
-  const { origine, setSource } = useSource({ chiave: "regia.vulnerabilita.origine", soloPagina: !!search.app });
+  const { origine, setSource } = useSource({
+    chiave: "regia.vulnerabilita.origine",
+    soloPagina: !!(search.app || search.exposure || search.unowned),
+  });
   const [view, setView] = useState<"work" | "release" | "decisions">("work");
   const [intere, setIntere] = useState<InterventionStatus[]>([]);
   // L'elenco intero serve anche alla scelta dell'applicazione: i filtri si applicano qui.
@@ -387,12 +397,16 @@ export function InterventiPage({
         .map((i) => [i.application_ref!, i.application ?? i.service]),
     ),
   ].sort((a, b) => a[1].localeCompare(b[1]));
-  const ofApps = (d?.items ?? []).filter(
-    (i) => (!search.app || i.application_ref === search.app) && ofKind(i, search.category ?? ""),
-  );
+  const kind = isKind(search.category) ? search.category : "";
+  const ofApps = (d?.items ?? []).filter((i) => (!search.app || i.application_ref === search.app) && ofKind(i, kind));
+  const narrowed = !!(search.app || kind || origine || search.unowned);
   // Di partenza critiche e alte, più i rilievi del codice: le altre si vedono se si chiedono.
   const importantOnes = ofApps.filter((i) => i.important);
-  const items = search.all ? ofApps : importantOnes.map((i) => ({ ...i, distinct: i.priority_distinct ?? i.distinct }));
+  const items = search.unowned
+    ? ofApps.filter((i) => i.unowned > 0).map((i) => ({ ...i, distinct: i.unowned_distinct }))
+    : search.all
+      ? ofApps
+      : importantOnes.map((i) => ({ ...i, distinct: i.priority_distinct ?? i.distinct }));
   const n = (s: InterventionStatus) => items.filter((i) => i.state === s).reduce((a, i) => a + i.distinct, 0);
   // Una riga può rappresentare riscontri già contati altrove: resta consultabile anche con distinct=0.
   const stati = STATI.filter(
@@ -402,16 +416,9 @@ export function InterventiPage({
   const totale = items.reduce((a, i) => a + i.distinct, 0);
   // Vulnerabilità da correggere (non righe): lo stesso conto di «Da fare».
   const daFare = n("todo");
-  const minori = ofApps.length - importantOnes.length;
+  const minori = search.all || search.unowned ? 0 : ofApps.length - importantOnes.length;
   // Nessuna vulnerabilità né installazione, e nessun filtro scelto: non c'è niente da filtrare né da esporre.
-  const nothing =
-    !!d &&
-    d.items.length === 0 &&
-    !d.operations?.installs.length &&
-    !search.app &&
-    !search.category &&
-    !search.all &&
-    !origine;
+  const nothing = !!d && d.items.length === 0 && !d.operations?.installs.length && !narrowed && !search.all;
   return (
     <Panel
       title={tr("panels.vulnerabilita")}
@@ -427,8 +434,10 @@ export function InterventiPage({
           <p className="m-0 max-w-[72ch] text-[16px] text-muted" data-testid="interventi-riepilogo">
             {items.length === 0 ? (
               <>
-                {minori > 0 ? tr("panels.vul.none_severe") : tr("panels.vul.vuoto")}
-                {ofApps.length === 0 && !d.operations?.installs.length && !search.app && (
+                {minori > 0
+                  ? tr("panels.vul.none_severe")
+                  : tr(narrowed ? "panels.vul.none_filtered" : "panels.vul.vuoto")}
+                {ofApps.length === 0 && !d.operations?.installs.length && !narrowed && (
                   <>
                     {" "}
                     <Link to="/settings/links">{tr("panels.how_to_connect")}</Link>
@@ -441,10 +450,10 @@ export function InterventiPage({
                   {tr("panels.vul.reports", { count: totale })}, {tr("panels.vul.da_fare", { count: daFare })}.
                 </b>
                 {n("ready") > 0 && <> {tr("cveOps.waiting", { n: n("ready") })}</>}
-                {!search.all && !search.app && (d.unowned?.open ?? 0) > 0 && (
+                {!search.all && !search.app && !search.unowned && (d.unowned?.open ?? 0) > 0 && (
                   <> {tr("panels.vul.no_owner", { count: d.unowned!.open })}</>
                 )}
-                {minori > 0 && !search.all && <> {tr("panels.vul.hidden", { count: minori })}</>}
+                {minori > 0 && <> {tr("panels.vul.hidden", { count: minori })}</>}
               </>
             )}
           </p>
@@ -471,10 +480,7 @@ export function InterventiPage({
                 </Select>
               </label>
             )}
-            <KindFilter
-              value={isKind(search.category) ? search.category : ""}
-              onChange={(k) => onSearch({ ...search, category: k || undefined })}
-            />
+            <KindFilter value={kind} onChange={(k) => onSearch({ ...search, category: k || undefined })} />
             <SourceFilter origine={origine} setSource={setSource} />
             <label className="flex items-center gap-2 pb-1.5 text-[13.5px]">
               <input
@@ -484,6 +490,16 @@ export function InterventiPage({
               />
               {tr("panels.vul.also_minor")}
             </label>
+            {(search.unowned || (d?.unowned?.open ?? 0) > 0) && (
+              <label className="flex items-center gap-2 pb-1.5 text-[13.5px]">
+                <input
+                  type="checkbox"
+                  checked={!!search.unowned}
+                  onChange={(e) => onSearch({ ...search, unowned: e.target.checked || undefined })}
+                />
+                {tr("panels.vul.only_unowned")}
+              </label>
+            )}
           </div>
         )}
         {!!items.length && (
@@ -492,9 +508,15 @@ export function InterventiPage({
           </span>
         )}
       </div>
-      {d?.truncated && <p className="m-0 text-[13.5px] text-flag">{tr("panels.truncated")}</p>}
-      {d && !nothing && (
-        <ExposureBlock key={JSON.stringify([search.app, origine])} application={search.app} origin={origine} />
+      {d && (!nothing || search.exposure) && (
+        <ExposureBlock
+          key={JSON.stringify([search.app, origine, search.mine])}
+          application={search.app}
+          origin={origine}
+          opened={search.exposure}
+          mine={search.mine}
+          onAll={() => onSearch({ ...search, mine: undefined })}
+        />
       )}
       {d?.operations && !nothing && (
         <OperationalCycle key={JSON.stringify([search.app, origine])} data={d.operations} app={search.app} />

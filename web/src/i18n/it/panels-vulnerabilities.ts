@@ -4,6 +4,7 @@ import type { Source } from "../types";
 export default {
   "panels.vul.perimetro": "Interventi mostrati {shown} su {groups} · Vulnerabilità nel gruppo {n}",
   "panels.vul.vuoto": "Nessuna vulnerabilità aperta.",
+  "panels.vul.none_filtered": "Nessuna vulnerabilità aperta con questi filtri.",
   "panels.vul.none_severe": "Nessuna vulnerabilità grave: restano solo quelle medie e basse.",
   "panels.vul.reports": { one: "Una vulnerabilità", other: "{count} vulnerabilità" },
   "panels.vul.da_fare": {
@@ -24,6 +25,7 @@ export default {
     other: "{count} sono già corrette e aspettano il rilascio.",
   },
   "panels.vul.also_minor": "Anche medie e basse",
+  "panels.vul.only_unowned": "Solo quelle che nessuno ha in carico",
   "panels.vul.todo": "Da fare",
   "panels.vul.todo.nota": "Una riga per ogni intervento: un aggiornamento solo può chiudere molte vulnerabilità.",
   "panels.vul.ready": "Già corrette, aspettano il rilascio",

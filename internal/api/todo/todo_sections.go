@@ -267,14 +267,12 @@ func (s *Server) todoSecurity(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, err
 	}
 	for _, team := range teams {
-		l, err := s.DevSecOps.ListVulns(ctx, tx, actor, devsecops.VulnFilter{Team: team, Due: "overdue", Limit: 150})
+		l, err := s.DevSecOps.ListVulns(ctx, tx, actor, devsecops.VulnFilter{Team: team, Due: "overdue", Unassigned: true, Limit: 150})
 		if err != nil {
 			return nil, err
 		}
 		for _, v := range l.Items {
-			if v.AssigneeID == nil {
-				out = append(out, conv(v, "vuln_team"))
-			}
+			out = append(out, conv(v, "vuln_team"))
 		}
 	}
 	return out, nil

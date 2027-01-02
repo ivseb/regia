@@ -391,24 +391,12 @@ func (r *dashboardRun) filters(ctx context.Context) (*VulnDashboard, error) {
 	for _, t := range teams {
 		r.d.Filter.Teams = append(r.d.Filter.Teams, IDName{ID: t.ID, Name: t.Name})
 	}
-	arows, err := r.tx.Query(ctx, `select distinct ae.id::text, ae.ref, ae.title
-		from findings f join elements ae on ae.tenant_id = f.tenant_id and ae.id = f.application_element_id
-		join spaces asp on asp.tenant_id = ae.tenant_id and asp.id = ae.space_id
-		where f.stage in `+OpenStages+FindingNotArchived+` order by 3 limit 300`)
+	apps, err := vulnsql.New(r.tx).ApplicationsWithFindings(ctx)
 	if err != nil {
 		return nil, err
 	}
-	for arows.Next() {
-		var t IDName
-		if err := arows.Scan(&t.ID, &t.Key, &t.Name); err != nil {
-			arows.Close()
-			return nil, err
-		}
-		r.d.Filter.Apps = append(r.d.Filter.Apps, t)
-	}
-	arows.Close()
-	if err := arows.Err(); err != nil {
-		return nil, err
+	for _, a := range apps {
+		r.d.Filter.Apps = append(r.d.Filter.Apps, IDName{ID: a.ID, Key: sqlval.Deref(a.Ref), Name: a.Title})
 	}
 	// La lista delle applicazioni del filtro non passa da where: si tolgono qui quelle riservate
 	// che chi legge non vede.

@@ -127,6 +127,9 @@ func (a *Ask) state(now time.Time) (state, waits string) {
 	return StateSent, WaitsOwner
 }
 
+// isYou dice se la persona è chi guarda; chi non è una persona dell'organizzazione non ha fatto niente.
+func (b *builder) isYou(member string) bool { return member != "" && member == b.actor.MemberID }
+
 func (b *builder) finished(ctx context.Context) ([]WaiverOutcome, error) {
 	rows, err := b.q.FinishedWaivers(ctx, posturesql.FinishedWaiversParams{Ids: b.sc.ids, Since: stamp(b.now.AddDate(0, 0, -recentDays))})
 	if err != nil {
@@ -135,7 +138,7 @@ func (b *builder) finished(ctx context.Context) ([]WaiverOutcome, error) {
 	out := make([]WaiverOutcome, len(rows))
 	for i, r := range rows {
 		out[i] = WaiverOutcome{ID: r.ID, Key: waiverKey(r.Number), Application: *b.sc.byID[r.ApplicationID], Accepted: r.Status == "approved", Until: r.Until.Format(time.DateOnly),
-			Packages: r.Packages, RequestedBy: r.RequestedBy, ByYou: r.RequestedByID != "" && r.RequestedByID == b.actor.MemberID, RequestedAt: r.RequestedAt, DecidedAt: moment(r.DecidedAt)}
+			Packages: r.Packages, RequestedBy: r.RequestedBy, ByYou: b.isYou(r.RequestedByID), RequestedAt: r.RequestedAt, DecidedAt: moment(r.DecidedAt)}
 	}
 	return out, nil
 }
@@ -148,7 +151,7 @@ func (b *builder) runs(ctx context.Context) ([]Run, error) {
 	out := make([]Run, len(rows))
 	for i, r := range rows {
 		out[i] = Run{ID: r.ID, Kind: r.Kind, Application: *b.sc.byID[r.ApplicationID], Service: r.Service, Package: r.Package, Environment: r.Environment, Status: r.Status,
-			Reason: r.Reason, URL: r.RunUrl, RequestedBy: r.RequestedBy, ByYou: r.RequestedByID != "" && r.RequestedByID == b.actor.MemberID, At: r.CreatedAt, FinishedAt: r.FinishedAt}
+			Reason: r.Reason, URL: r.RunUrl, RequestedBy: r.RequestedBy, ByYou: b.isYou(r.RequestedByID), At: r.CreatedAt, FinishedAt: r.FinishedAt}
 	}
 	return out, nil
 }

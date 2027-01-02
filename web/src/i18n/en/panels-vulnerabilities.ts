@@ -4,6 +4,7 @@ import type { Source } from "../types";
 export default {
   "panels.vul.perimetro": "Interventions shown {shown} of {groups} · Vulnerabilities in the group {n}",
   "panels.vul.vuoto": "No open vulnerabilities.",
+  "panels.vul.none_filtered": "No open vulnerabilities match these filters.",
   "panels.vul.none_severe": "No serious vulnerabilities: only medium and low ones remain.",
   "panels.vul.reports": { one: "One vulnerability", other: "{count} vulnerabilities" },
   "panels.vul.da_fare": { zero: "no new fixes to develop", one: "one to fix", other: "{count} to fix" },
@@ -20,6 +21,7 @@ export default {
     other: "{count} are already fixed and waiting for the release.",
   },
   "panels.vul.also_minor": "Medium and low too",
+  "panels.vul.only_unowned": "Only those without an owner",
   "panels.vul.todo": "To do",
   "panels.vul.todo.nota": "One row per action: a single update can close many vulnerabilities.",
   "panels.vul.ready": "Already fixed, waiting for the release",

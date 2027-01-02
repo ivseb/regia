@@ -136,7 +136,6 @@ export type Sviluppo = {
   closed: number;
   stale: number;
   days: number;
-  truncated: boolean;
   silent: { ref: string; title: string; origin?: Origine }[];
 };
 
@@ -272,12 +271,14 @@ export type ReleasesPanel = {
   certifications: Certification[];
   can_certify: boolean;
   can_plan: boolean;
-  truncated: boolean;
 };
 
 export type InterventionStatus = "todo" | "ready" | "nofix" | "decided";
 export type Intervento = {
   priority_distinct?: number;
+  /** Le vulnerabilità della riga che nessuno ha in carico, e quelle non già contate in un'altra riga. */
+  unowned: number;
+  unowned_distinct: number;
   assignees?: string[];
   release_owners?: { environment: string; executor: string; substitute: string }[];
   change?: string;
@@ -348,7 +349,6 @@ export type Interventions = {
   operations?: import("../pages/vulnerabilities/vulnOperations").CVEOperations;
   items: Intervento[];
   counts: Partial<Record<InterventionStatus, number>>;
-  truncated: boolean;
   manual: number;
   unowned?: { open: number; critical: number };
 };

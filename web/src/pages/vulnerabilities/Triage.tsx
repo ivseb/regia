@@ -406,7 +406,13 @@ export function StatementsRegistry({ canAct }: { canAct: boolean }) {
       {pager.controls(q.data?.page.total, q.isFetching)}
       {q.data && !pager.params.search && items.length === 0 && (
         <p className="m-0 text-muted">
-          {tr(canAct ? "vulnerabilities.registro.nessuna" : "vulnerabilities.registro.none")}
+          {tr(
+            state
+              ? "vulnerabilities.registro.none_in_state"
+              : canAct
+                ? "vulnerabilities.registro.nessuna"
+                : "vulnerabilities.registro.none",
+          )}
         </p>
       )}
       <ul className="m-0 flex list-none flex-col p-0">

@@ -115,15 +115,17 @@ type Waiver struct {
 	Until        string      `json:"until"`
 	DaysLeft     int         `json:"days_left"`
 	// AskedDays: quanti giorni si chiedono, dal giorno della richiesta.
-	AskedDays   int       `json:"asked_days"`
-	MaxDays     int       `json:"max_days"`
-	Pending     bool      `json:"pending"`
-	Plan        bool      `json:"plan"`
-	Worst       string    `json:"worst"`
-	Exploited   bool      `json:"exploited"`
-	CVEs        []string  `json:"cves"`
-	Packages    []string  `json:"packages"`
-	RequestedBy string    `json:"requested_by"`
+	AskedDays   int      `json:"asked_days"`
+	MaxDays     int      `json:"max_days"`
+	Pending     bool     `json:"pending"`
+	Plan        bool     `json:"plan"`
+	Worst       string   `json:"worst"`
+	Exploited   bool     `json:"exploited"`
+	CVEs        []string `json:"cves"`
+	Packages    []string `json:"packages"`
+	RequestedBy string   `json:"requested_by"`
+	// ByYou: l'ha chiesto chi guarda.
+	ByYou       bool      `json:"by_you"`
 	RequestedAt time.Time `json:"requested_at"`
 	Renewals    int       `json:"renewals"`
 	MaxRenewals *int      `json:"max_renewals"`
@@ -285,12 +287,14 @@ type Closure struct {
 	Package      string        `json:"package"`
 	Summary      string        `json:"summary"`
 	// Justification è il motivo standard di una dichiarazione «non ci riguarda».
-	Justification string    `json:"justification"`
-	Note          string    `json:"note"`
-	Worst         string    `json:"worst"`
-	Exploited     bool      `json:"exploited"`
-	Author        string    `json:"author"`
-	At            time.Time `json:"at"`
-	CanDecide     bool      `json:"can_decide"`
-	ByAdmin       bool      `json:"by_admin"`
+	Justification string `json:"justification"`
+	Note          string `json:"note"`
+	Worst         string `json:"worst"`
+	Exploited     bool   `json:"exploited"`
+	Author        string `json:"author"`
+	// ByYou: l'ha dichiarato chi guarda.
+	ByYou     bool      `json:"by_you"`
+	At        time.Time `json:"at"`
+	CanDecide bool      `json:"can_decide"`
+	ByAdmin   bool      `json:"by_admin"`
 }

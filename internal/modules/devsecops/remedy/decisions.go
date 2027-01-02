@@ -92,7 +92,7 @@ func (s *Service) DecisionsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if !actor.Has(core.PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	board, _, err := s.LoadBoard(ctx, tx, actor.MemberID, fl)
+	board, err := s.LoadBoard(ctx, tx, actor.MemberID, fl)
 	if err != nil {
 		return nil, err
 	}

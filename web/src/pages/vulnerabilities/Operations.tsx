@@ -645,7 +645,11 @@ export function Operations({
       )}
       {list.data && items.length === 0 && (
         <p className="m-0 py-6 text-muted" data-testid="operazioni-vuote">
-          {tr(filtro || kind ? "vulnerabilities.op.nessuna" : "vulnerabilities.op.none_ever")}
+          {tr(
+            filtro || kind || base.q || base.application
+              ? "vulnerabilities.op.nessuna"
+              : "vulnerabilities.op.none_ever",
+          )}
         </p>
       )}
       <ul className="m-0 flex list-none flex-col border-t-2 border-rule p-0">

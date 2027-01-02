@@ -180,7 +180,11 @@ function AppBlock({
           </button>
         ) : (
           (used > 0 || due) && (
-            <Link to="/devsecops/vulnerabilities" search={{ q: a.key }} className="btn no-underline md:ml-auto">
+            <Link
+              to="/devsecops/vulnerabilities"
+              search={{ view: "list", app: a.id }}
+              className="btn no-underline md:ml-auto"
+            >
               {t("posture.m.fix")}
             </Link>
           )

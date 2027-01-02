@@ -195,7 +195,7 @@ func (s *Service) readyCVEs(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			seen[r.ServiceID] = true
 		}
 	}
-	board, _, err := s.LoadServiceBoard(ctx, tx, actor.MemberID, devboard.MatrixFilter{Team: fl.Team, Application: fl.Application, Origin: fl.Origin}, services)
+	board, err := s.LoadServiceBoard(ctx, tx, actor.MemberID, devboard.MatrixFilter{Team: fl.Team, Application: fl.Application, Origin: fl.Origin}, services)
 	if err != nil {
 		return err
 	}

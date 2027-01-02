@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { tr } from "../../i18n/core";
@@ -50,12 +50,25 @@ function Suppliers({ rows }: { rows: Supplier[] }) {
     </details>
   );
 }
-export function ExposureBlock({ application = "", origin = "" }: { application?: string; origin?: string }) {
-  const [status, filter] = useState(""),
+type Props = {
+  application?: string;
+  origin?: string;
+  /** Chi arriva dal numero di «Da decidere» trova l'elenco già aperto su quelle voci. */
+  opened?: "open";
+  mine?: boolean;
+  onAll?: () => void;
+};
+export function ExposureBlock({ application = "", origin = "", opened, mine = false, onAll }: Props) {
+  const [status, filter] = useState<string>(opened ?? ""),
     [page, set] = useState(0),
-    [expanded, show] = useState(false);
-  const q = useExposure(status, page, application, origin);
+    [expanded, show] = useState(!!opened);
+  const q = useExposure(status, page, application, origin, mine);
   const d = q.data;
+  const top = useRef<HTMLDivElement>(null);
+  const arrived = !!opened && !!d;
+  useEffect(() => {
+    if (arrived) top.current?.scrollIntoView({ block: "start" });
+  }, [arrived]);
   const choices: [string, string, number | undefined][] = [
     ["open", tr("oversight.open"), d?.open],
     ["kev", tr("oversight.kev"), d?.kev],
@@ -66,6 +79,15 @@ export function ExposureBlock({ application = "", origin = "" }: { application?:
   ];
   return (
     <Sezione testid="exposure" title={tr("oversight.exposure")} note={tr("oversight.units")}>
+      <div ref={top} />
+      {mine && (
+        <p className="mt-3 mb-0 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span>{tr("oversight.onlyMine")}</span>
+          <button type="button" className="btn" onClick={onAll}>
+            {tr("panels.all_applications")}
+          </button>
+        </p>
+      )}
       <ErrorNote error={q.error} />
       {q.isPending && <Loading rows={2} />}
       {d &&

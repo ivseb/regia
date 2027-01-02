@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { envApi, type EnvColumn, type Origine } from "../api/environmentsApi";
 import { Select } from "./select";
 import { tr } from "../i18n/core";
+import { readSource, writeSource } from "../lib/sourceMemory";
 
 export * from "../api/environmentsApi";
 
@@ -102,7 +103,8 @@ const KEY_ORIGINE = "regia.devsecops.origine";
 /**
  * L'origine scelta nel filtro: ricordata nel browser (per persona e per dispositivo). In partenza
  * vale `predefinito` («» = tutte). Una pagina con un predefinito diverso usa una chiave sua, così le
- * scelte non si pestano; la scelta uguale al predefinito non si scrive. Con `soloPagina` (la pagina
+ * scelte non si pestano. Se due pagine con predefiniti diversi dividono la chiave, la scelta si scrive anche
+ * quando è uguale al predefinito: l'altra pagina deve trovare quella, non il suo. Con `soloPagina` (la pagina
  * è stata aperta su un'applicazione precisa) si parte da «tutte» e la scelta non viene ricordata.
  */
 export function useSource(opz?: { chiave?: string; fallback?: "" | Origine; soloPagina?: boolean }): {
@@ -112,13 +114,12 @@ export function useSource(opz?: { chiave?: string; fallback?: "" | Origine; solo
 } {
   const chiave = opz?.chiave ?? KEY_ORIGINE;
   const fallback = opz?.fallback ?? "";
-  const soloPagina = !!opz?.soloPagina;
+  // Conta com'è stata aperta: scegliere un'applicazione dal menu della pagina non cambia la regola a metà.
+  const [soloPagina] = useState(!!opz?.soloPagina);
   const [origine, setState] = useState<"" | Origine>(() => {
     if (soloPagina) return "";
     try {
-      const v = localStorage.getItem(chiave);
-      if (v === "all") return "";
-      return v === "internal" || v === "third_party" ? v : fallback;
+      return readSource(localStorage.getItem(chiave), fallback);
     } catch {
       return fallback;
     }
@@ -127,8 +128,7 @@ export function useSource(opz?: { chiave?: string; fallback?: "" | Origine; solo
     setState(o);
     if (soloPagina) return;
     try {
-      if (o === fallback) localStorage.removeItem(chiave);
-      else localStorage.setItem(chiave, o || "all");
+      localStorage.setItem(chiave, writeSource(o));
     } catch {
       /* senza memoria vale per la pagina */
     }
