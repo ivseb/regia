@@ -941,6 +941,8 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
   const sectionOf: Record<string, string> = {};
   for (const s of v.template.sections) for (const q of s.questions) sectionOf[q.key] = s.key;
   const mine = evaluation.missing.filter((key) => canAnswer(sectionOf[key]));
+  // A chi risponde si contano le sue domande: quelle dell'altro non le può completare.
+  const left = anyEditable ? mine.length : evaluation.missing.length;
   const common = Object.entries(v.dossier ?? {}).filter(([key]) => evaluation.visible[key] === true);
   const differences = new Set(
     common.filter(([key, e]) => e.empty || e.differs || e.fill || !v.answers[key]).map(([key]) => key),
@@ -1040,12 +1042,7 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
               <span className="tabular">
                 <span className="font-semibold">{evaluation.answered}</span>/{evaluation.total}{" "}
                 {t("work.reviews.answers")}
-                {evaluation.missing.length > 0 && (
-                  <span className="text-muted">
-                    {" "}
-                    · {t("work.reviews.requiredMissing", { n: evaluation.missing.length })}
-                  </span>
-                )}
+                {left > 0 && <span className="text-muted"> · {t("work.reviews.requiredMissing", { n: left })}</span>}
               </span>
               <SaveStatus save={save} />
             </div>

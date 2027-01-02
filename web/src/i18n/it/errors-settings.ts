@@ -413,6 +413,8 @@ export default {
   "errors.validation.reviews.not_fillable": "La valutazione non si compila in questa fase.",
   "errors.validation.reviews.note_too_long": "La motivazione è troppo lunga.",
   "errors.validation.reviews.outcome_in_review": "L'esito si decide durante l'esame del team.",
+  "errors.validation.reviews.team_answers_missing":
+    "Prima dell'esito rispondi alle domande che spettano a chi valuta: «{question}».",
   "errors.validation.reviews.outcome_key_invalid": "Chiave non valida: usa minuscole, cifre e «_».",
   "errors.validation.reviews.outcome_needs_prescription": "«{label}» richiede almeno una prescrizione accettata.",
   "errors.validation.reviews.outcome_repeated": "L'esito «{key}» è ripetuto.",

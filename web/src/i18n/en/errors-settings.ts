@@ -392,6 +392,8 @@ export default {
   "errors.validation.reviews.not_fillable": "The review can't be filled in at this stage.",
   "errors.validation.reviews.note_too_long": "The reason is too long.",
   "errors.validation.reviews.outcome_in_review": "The outcome is decided during the team review.",
+  "errors.validation.reviews.team_answers_missing":
+    "Before recording the outcome, answer the questions reserved for the evaluating team: “{question}”.",
   "errors.validation.reviews.outcome_key_invalid": "Invalid key. Use lowercase letters, digits, and “_”.",
   "errors.validation.reviews.outcome_needs_prescription": "“{label}” requires at least one accepted directive.",
   "errors.validation.reviews.outcome_repeated": "The outcome “{key}” appears twice.",

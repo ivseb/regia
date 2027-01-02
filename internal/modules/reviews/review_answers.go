@@ -37,7 +37,7 @@ func (s *Service) writeAnswersFrom(ctx context.Context, tx pgx.Tx, actor engine.
 	ev := Evaluate(def, facts, r.answerValues())
 	answers, _ := json.Marshal(r.Answers)
 	if err := q.UpdateReviewAnswers(ctx, reviewsql.UpdateReviewAnswersParams{ElementID: r.ID, Answers: answers,
-		RequiredTotal: int32(ev.Required), RequiredMissing: int32(len(ev.Missing))}); err != nil {
+		RequiredTotal: int32(ev.Required), RequiredMissing: int32(len(def.missingOf(ev, false)))}); err != nil {
 		return err
 	}
 	if err := syncDerived(ctx, tx, actor, r.ID, ev.Derived); err != nil {

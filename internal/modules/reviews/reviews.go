@@ -535,11 +535,11 @@ func (s *Service) reviewFacts(ctx context.Context, tx pgx.Tx, el *engine.Element
 		f.Set("due_date", *r.DueOn)
 		f.Set("days_late", orgCal(ctx, tx).Late(*r.DueOn, s.today()))
 	}
-	ev, _, err := s.evaluate(ctx, tx, r)
+	ev, def, err := s.evaluate(ctx, tx, r)
 	if err != nil {
 		return err
 	}
-	f.Set("missing_questions", len(ev.Missing))
+	f.Set("missing_questions", len(def.missingOf(ev, false)))
 	f.Set("mandatory_questions", ev.Required)
 	accepted, err := reviewsql.New(tx).AcceptedPrescriptionCount(ctx, el.ID)
 	if err != nil {

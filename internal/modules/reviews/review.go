@@ -322,10 +322,9 @@ func (s *Service) permsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, r 
 		return nil, e
 	}
 	p.independent = rules.IndependentReviews
-	p.conflict = p.owner
-	for _, answer := range r.Answers {
-		if answer.By != nil && *answer.By == actor.MemberID && answer.Src != "prefill" {
-			p.conflict = true
+	if p.independent {
+		if p.conflict, err = compiledBy(ctx, tx, r, p); err != nil {
+			return nil, err
 		}
 	}
 	p.lead = r.LeadID != nil && *r.LeadID == actor.MemberID
@@ -340,6 +339,27 @@ func (s *Service) permsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, r 
 		}
 	}
 	return p, nil
+}
+
+// compiledBy dice se la persona ha compilato la valutazione che dovrebbe decidere. Le risposte che spettano al team
+// fanno parte dell'esame: darle non toglie a chi valuta il diritto di decidere.
+func compiledBy(ctx context.Context, tx pgx.Tx, r *reviewRow, p *perms) (bool, error) {
+	if p.owner {
+		return true, nil
+	}
+	def, _, err := loadTemplateVersion(ctx, tx, r.TemplateID)
+	if err != nil {
+		return false, err
+	}
+	for key, answer := range r.Answers {
+		if answer.By == nil || *answer.By != p.member || answer.Src == "prefill" {
+			continue
+		}
+		if _, sec := def.question(key); sec == nil || sec.FilledBy != "team" {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // canAnswer: mentre si compila (o durante i chiarimenti) rispondono chi avvia il

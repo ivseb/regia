@@ -264,11 +264,16 @@ func (s *Service) checkDecision(ctx context.Context, tx pgx.Tx, r *reviewRow, in
 	case o.Polarity == "negative" && strings.TrimSpace(in.Note) == "":
 		return nil, 0, "", engine.Required("note", "per un esito non favorevole serve la motivazione")
 	}
+	ev, def, err := s.evaluate(ctx, tx, r)
+	if err != nil {
+		return nil, 0, "", err
+	}
+	if left := def.missingOf(ev, true); len(left) > 0 {
+		return nil, 0, "", engine.InvalidParam("validation.reviews.team_answers_missing", "answers", "question", left[0].Label, "prima dell'esito rispondi alle domande che spettano a chi valuta: «%s»", left[0].Label)
+	}
 	// Il questionario a punteggio propone un esito: sceglierne un altro è lecito, ma serve dire perché.
 	suggested := ""
-	if ev, _, err := s.evaluate(ctx, tx, r); err != nil {
-		return nil, 0, "", err
-	} else if ev.Proposed != "" && slices.ContainsFunc(r.Outcomes, func(x Outcome) bool { return x.Key == ev.Proposed }) {
+	if ev.Proposed != "" && slices.ContainsFunc(r.Outcomes, func(x Outcome) bool { return x.Key == ev.Proposed }) {
 		suggested = ev.Proposed
 	}
 	if suggested != "" && suggested != o.Key && strings.TrimSpace(in.Note) == "" {

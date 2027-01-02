@@ -141,6 +141,18 @@ func (d *Definition) question(key string) (*Question, *Section) {
 	return nil, nil
 }
 
+// missingOf: le obbligatorie senza risposta che spettano al team che valuta (team) oppure a chi compila. Chi compila non
+// può rispondere a quelle del team: non gli impediscono di inviare, impediscono al team di dare l'esito.
+func (d *Definition) missingOf(ev *Evaluation, team bool) []*Question {
+	var out []*Question
+	for _, key := range ev.Missing {
+		if q, sec := d.question(key); q != nil && (sec.FilledBy == "team") == team {
+			out = append(out, q)
+		}
+	}
+	return out
+}
+
 // Evaluation è lo stato del questionario: cosa si vede, cosa manca, cosa propongono le regole.
 type Evaluation struct {
 	Sections map[string]SectionState `json:"sections"`
