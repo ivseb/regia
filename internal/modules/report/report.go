@@ -107,7 +107,7 @@ func registerQueryFields(eng *engine.Service) {
 		Key: "review_team", Names: []string{"valutatore", "team_valutatore", "review_team"},
 		Label:   "Team valutatore di una valutazione (nome o chiave)",
 		Kind:    "ref",
-		Types:   []string{"business_request"},
+		Types:   []string{core.ReviewType},
 		Source:  `select element_id, unit_id as v from ext_review`,
 		Lookup:  `select id::text, k from org_units, unnest(array[code, lower(name)]) k where k = any($1)`,
 		Suggest: `select name, 'team valutatore' from org_units u where name ilike $1 and not archived and exists (select 1 from review_types y where y.unit_id = u.id) order by name limit $2`,
@@ -115,7 +115,7 @@ func registerQueryFields(eng *engine.Service) {
 	eng.QueryField(engine.QueryField{
 		Key: "sla_due", Names: []string{"scadenza_sla", "sla"},
 		Label: "Scadenza dello SLA delle valutazioni in corso (<oggi = in ritardo)",
-		Kind:  "date", DateOnly: true, Types: []string{"business_request"},
+		Kind:  "date", DateOnly: true, Types: []string{core.ReviewType},
 		Source: `select element_id, due_on as v from ext_review where stage in ('submitted', 'exam') and due_on is not null`,
 	})
 }

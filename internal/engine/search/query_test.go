@@ -118,7 +118,7 @@ func TestParseErrors(t *testing.T) {
 			t.Errorf("%q: errore %v, atteso QueryError", c.q, err)
 			continue
 		}
-		if !strings.Contains(qe.Msg, c.msg) || !strings.Contains(qe.Msg, "posizione") {
+		if !strings.Contains(qe.Msg, c.msg) {
 			t.Errorf("%q: messaggio %q, atteso %q", c.q, qe.Msg, c.msg)
 		}
 		at := strings.LastIndex(c.q, c.frag) // il frammento sbagliato è l'ultimo con quel testo

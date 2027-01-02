@@ -278,7 +278,7 @@ func (b *binder) bindWatchClause(c *QClause, f *qfield) (cond, error) {
 
 // bval è un valore già validato.
 type bval struct {
-	op     string // in | span | eq | gt | ge | lt | le | range | empty | present
+	op     string // in | span | eq | like | gt | ge | lt | le | range | empty | present
 	ids    []string
 	subs   []subSQL // per «in»: sottoquery annidate oltre SubqueryMaxIDs (query_rel.go)
 	sp     span
@@ -313,6 +313,8 @@ func valSQL(b *element.Sqlb, col string, v bval) string {
 		return "(" + strings.Join(parts, " and ") + ")"
 	case "eq":
 		return col + " = " + b.Arg(v.a)
+	case "like":
+		return "text_sort_key(" + col + ") like text_sort_key(" + b.Arg(v.a) + "::text)"
 	case "gt":
 		return col + " > " + b.Arg(v.a)
 	case "ge":

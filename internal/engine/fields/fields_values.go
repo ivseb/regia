@@ -75,7 +75,7 @@ func normDuration(d FieldDef, v any) (any, error) {
 	var mins float64
 	switch x := v.(type) {
 	case string:
-		m, err := ParseDuration(x, d.Settings.hoursPerDay())
+		m, err := d.Settings.Minutes(x)
 		if err != nil {
 			return nil, core.Invalid(d.Key, "%v", err)
 		}
@@ -264,6 +264,11 @@ func (s FieldSettings) hoursPerDay() float64 {
 		return s.HoursPerDay
 	}
 	return 8
+}
+
+// Minutes legge una durata scritta a parole («2g 3h») con le ore al giorno del campo.
+func (s FieldSettings) Minutes(text string) (float64, error) {
+	return ParseDuration(text, s.hoursPerDay())
 }
 
 // Number accetta un numero JSON o un testo numerico (con la virgola decimale italiana).

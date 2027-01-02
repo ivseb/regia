@@ -302,21 +302,11 @@ func (s *Service) validate(ctx context.Context, tx pgx.Tx, actor core.Actor, src
 	return nil, err
 }
 
-func allNames(f *qfield) []string {
-	switch {
-	case f.sys != nil:
-		return f.sys.names
-	case f.mod != nil:
-		return f.mod.Names
-	}
-	return append([]string{f.custom.Key}, f.custom.Aliases...)
-}
-
 // firstName è il primo nome del campo che inizia con il prefisso ("" = nessuno).
 func firstName(f *qfield, p string) string {
-	for _, n := range allNames(f) {
-		if strings.HasPrefix(strings.ToLower(n), p) {
-			return strings.ToLower(n)
+	for _, n := range f.names {
+		if strings.HasPrefix(n, p) {
+			return n
 		}
 	}
 	return ""
@@ -371,9 +361,18 @@ func likePrefix(p string) (string, string) {
 	return e + "%", "% " + e + "%"
 }
 
+// quoteValue scrive un nome come valore. Tra virgolette va anche un nome che da solo sarebbe una parola del
+// linguaggio: la fase «Chiusa» senza virgolette vale «conclusa o annullata», l'opzione «Nessuno» vale «vuoto».
 func quoteValue(v string) string {
-	if v == "" || strings.ContainsAny(v, " \t,:\"") {
+	if v == "" || strings.ContainsAny(v, " \t,:\"") || reservedValue(v) {
 		return `"` + strings.ReplaceAll(v, `"`, "") + `"`
 	}
 	return v
+}
+
+// reservedValue dice se il testo, senza virgolette, non verrebbe letto come un nome.
+func reservedValue(v string) bool {
+	lv := strings.ToLower(v)
+	return emptyWords[lv] || qPresentWords[lv] || orWords[lv] || openWords[lv] || closedWords[lv] || meWords[lv] ||
+		strings.Contains(v, "..") || strings.ContainsAny(v[:1], "<>=(")
 }

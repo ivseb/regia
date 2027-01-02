@@ -137,7 +137,7 @@ func (v *valueSuggester) custom(cf *customField) error {
 					join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 					join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 					where (cardinality($3::text[]) = 0 or t.key = any($3)) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
-					order by e.updated_at desc limit 500) x
+					order by e.updated_at desc limit case when $1 = '%' then 500 else 5000 end) x
 				where $1 = '%' or title ilike $1 or title ilike $2 or k ilike $1 order by title limit 10`, v.l1, v.l2, append([]string{}, cf.Settings.Types...))
 	case qkBool:
 		v.add("value", "sì", "sì", "")
@@ -164,12 +164,12 @@ func (v *valueSuggester) module(mf *core.QueryField) error {
 		}
 		return err
 	case mf.RefType != "":
-		// Tra gli elementi del tipo aggiornati di recente (lettura limitata anche con 1M elementi).
+		// Tra gli elementi del tipo aggiornati di recente, di più quando si cerca un nome (lettura limitata anche con 1M elementi).
 		return v.elementsRows(`select k, title from (
 					select e.ref as k, e.title from elements e
 					join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 					where e.type_id = (select id from element_types where key = $1) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
-					order by e.updated_at desc limit 500) x
+					order by e.updated_at desc limit case when $2 = '%' then 500 else 5000 end) x
 				where $2 = '%' or title ilike $2 or title ilike $3 or k ilike $2 order by title limit 10`, mf.RefType, v.l1, v.l2)
 	}
 	return nil

@@ -3,6 +3,7 @@ package search
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -51,8 +52,8 @@ var sysFields = []sysField{
 	{key: "type", names: []string{"tipo", "type"}, label: "Tipo di elemento", kind: qkType, col: "e.type_id"},
 	{key: "state", names: []string{"fase", "stato", "state", "status", "phase"}, label: "Fase del processo (anche aperta, chiusa)", kind: qkState, col: "e.state_id", nullable: true, sortable: true, asc: true},
 	{key: "space", names: []string{"spazio", "space", "progetto", "project"}, label: "Spazio", kind: qkSpace, col: "e.space_id"},
-	{key: "key", names: []string{"chiave", "key"}, label: "Chiave, es. DEM-12 o DEM-1..DEM-50", kind: qkKey, col: "e.number", sortable: true, indexed: true},
-	{key: "number", names: []string{"numero", "number", "id"}, label: "Numero nello spazio", kind: qkNumber, col: "e.number", sortable: true, indexed: true},
+	{key: "key", names: []string{"chiave", "key"}, label: "Chiave, es. DEM-12 o DEM-1..DEM-50", kind: qkKey, col: refSortExpr, sortable: true, indexed: true},
+	{key: "number", names: []string{"numero", "number", "id"}, label: "Numero della chiave, es. 12", kind: qkNumber, col: refNumberExpr, sortable: true, indexed: true},
 	{key: "title", names: []string{"titolo", "title"}, label: "Titolo (solo per ordinare: per cercare usa il testo libero)", kind: qkText, col: "e.title", sortable: true, asc: true},
 	{key: "assignee", names: []string{"assegnatario", "assegnato", "assignee"}, label: "Assegnatario (anche me)", kind: qkMember, col: "e.assignee_id", nullable: true, indexed: true},
 	{key: "reporter", names: []string{"segnalatore", "autore", "reporter", "author"}, label: "Chi l'ha aperta (anche me)", kind: qkMember, col: "e.reporter_id", nullable: true, indexed: true},
@@ -118,8 +119,9 @@ func (c customField) col() string {
 
 // qfield è un campo risolto per nome.
 type qfield struct {
-	key    string // canonico
-	name   string // nome principale da proporre
+	key    string   // canonico
+	name   string   // nome principale da proporre: porta sempre a questo campo (catalog.settleNames)
+	names  []string // tutti i nomi che portano a questo campo, in minuscolo
 	label  string
 	kind   string
 	sys    *sysField
@@ -134,8 +136,23 @@ func (f *qfield) sortable() bool {
 	case f.custom != nil:
 		k := f.custom.qkind()
 		return k == qkNumber || k == qkDate || k == qkText || k == qkBool || k == qkEnum
+	case f.mod != nil:
+		// I riferimenti di un modulo (team, applicazione…) si confrontano per identificativo: non hanno un ordine.
+		return f.mod.Kind == qkDate
 	}
 	return false
+}
+
+// sortsAscending è la direzione quando la query non la dice: testi, elenchi e scadenze dal primo, il resto dal
+// valore più alto o più recente.
+func (f *qfield) sortsAscending() bool {
+	switch {
+	case f.sys != nil:
+		return f.sys.asc
+	case f.custom != nil:
+		return f.custom.qkind() == qkText || f.custom.qkind() == qkEnum
+	}
+	return f.mod != nil
 }
 
 func (f *qfield) nullable() bool { return f.sys == nil || f.sys.nullable }
@@ -150,14 +167,44 @@ func (c *catalog) lookup(name string) *qfield {
 	return c.byName[strings.ToLower(strings.TrimSpace(name))]
 }
 
+// customNamePrefix apre il nome di riserva di un campo personalizzato la cui chiave è già il nome di un altro
+// campo: un «scadenza» creato dall'organizzazione si interroga come «campo_scadenza».
+const customNamePrefix = "campo_"
+
+// settleNames lascia a ogni campo solo i nomi che portano davvero a lui. Un campo personalizzato rimasto senza
+// nomi ne riceve uno di riserva: altrimenti tabella e filtri userebbero, con il suo nome, il campo di un altro.
+func (c *catalog) settleNames(all map[*qfield][]string) {
+	for _, f := range c.fields {
+		for _, n := range all[f] {
+			if n = strings.ToLower(n); c.byName[n] == f {
+				f.names = append(f.names, n)
+			}
+		}
+		if f.custom != nil && !slices.Contains(f.names, strings.ToLower(f.key)) {
+			n := customNamePrefix + strings.ToLower(f.key)
+			for c.byName[n] != nil {
+				n = customNamePrefix + n
+			}
+			c.byName[n] = f
+			f.names = append([]string{n}, f.names...)
+		}
+		f.name = f.key
+		if len(f.names) > 0 {
+			f.name = f.names[0]
+		}
+	}
+}
+
 func (s *Service) catalog(ctx context.Context, tx pgx.Tx) (*catalog, error) {
 	c := &catalog{byName: map[string]*qfield{}}
 	// soft: nomi secondari dei campi dei moduli (per esempio «tag» per le etichette). Cedono
 	// alla chiave di un campo personalizzato del tenant, che altrimenti non si potrebbe più
 	// interrogare dopo l'arrivo di un nuovo campo di modulo con lo stesso nome.
 	soft := map[string]bool{}
+	all := map[*qfield][]string{}
 	add := func(f *qfield, names []string) {
 		c.fields = append(c.fields, f)
+		all[f] = names
 		for i, n := range names {
 			n = strings.ToLower(n)
 			_, taken := c.byName[n]
@@ -169,11 +216,11 @@ func (s *Service) catalog(ctx context.Context, tx pgx.Tx) (*catalog, error) {
 	}
 	for i := range sysFields {
 		sf := &sysFields[i]
-		add(&qfield{key: sf.key, name: sf.names[0], label: sf.label, kind: sf.kind, sys: sf}, sf.names)
+		add(&qfield{key: sf.key, label: sf.label, kind: sf.kind, sys: sf}, sf.names)
 	}
 	for i := range s.ModuleQueryFields {
 		mf := &s.ModuleQueryFields[i]
-		add(&qfield{key: mf.Key, name: mf.Names[0], label: mf.Label, kind: mf.Kind, mod: mf}, mf.Names)
+		add(&qfield{key: mf.Key, label: mf.Label, kind: mf.Kind, mod: mf}, mf.Names)
 	}
 	rows, err := tx.Query(ctx, `select id::text, key, name, data_type, option_set_id::text, aliases, is_multi, settings from field_defs order by key`)
 	if err != nil {
@@ -198,20 +245,27 @@ func (s *Service) catalog(ctx context.Context, tx pgx.Tx) (*catalog, error) {
 			continue
 		}
 		names := append([]string{cf.Key}, cf.Aliases...)
-		add(&qfield{key: cf.Key, name: cf.Key, label: cf.Name, kind: k, custom: cf}, names)
+		add(&qfield{key: cf.Key, label: cf.Name, kind: k, custom: cf}, names)
 	}
+	c.settleNames(all)
 	return c, nil
 }
 
 // FieldInfo descrive un campo per l'interfaccia (colonne della tabella, autocompletamento).
 type FieldInfo struct {
-	Key      string       `json:"key"`
-	Name     string       `json:"name"`  // nome da usare nella query
-	Label    string       `json:"label"` // descrizione
-	Kind     string       `json:"kind"`
-	Source   string       `json:"source"` // system | module | custom
-	DataType string       `json:"data_type,omitempty"`
-	Sortable bool         `json:"sortable"`
+	Key      string   `json:"key"`
+	Name     string   `json:"name"`  // nome da usare nella query
+	Names    []string `json:"names"` // tutti i nomi che portano a questo campo, in minuscolo
+	Label    string   `json:"label"` // descrizione
+	Kind     string   `json:"kind"`
+	Source   string   `json:"source"` // system | module | custom
+	DataType string   `json:"data_type,omitempty"`
+	// Sortable: «ordina per» accetta il campo; l'interfaccia rende cliccabili solo queste intestazioni.
+	Sortable bool `json:"sortable"`
+	// SortAsc: il verso quando la query non lo dice.
+	SortAsc bool `json:"sort_asc,omitempty"`
+	// Nullable: il valore può mancare, quindi hanno senso «vuoto» e «presente».
+	Nullable bool         `json:"nullable,omitempty"`
 	Multi    bool         `json:"multi,omitempty"`
 	Options  []OptionInfo `json:"options,omitempty"`
 	// Types: tipi a cui il campo si applica (assente = tutti i tipi).
@@ -272,7 +326,8 @@ func (s *Service) QueryFields(ctx context.Context, tx pgx.Tx) ([]FieldInfo, erro
 	}
 	out := make([]FieldInfo, 0, len(c.fields))
 	for _, f := range c.fields {
-		fi := FieldInfo{Key: f.key, Name: f.name, Label: f.label, Kind: f.kind, Sortable: f.sortable()}
+		fi := FieldInfo{Key: f.key, Name: f.name, Names: f.names, Label: f.label, Kind: f.kind, Sortable: f.sortable(), Nullable: f.nullable()}
+		fi.SortAsc = fi.Sortable && f.sortsAscending()
 		switch {
 		case f.sys != nil:
 			fi.Source = "system"

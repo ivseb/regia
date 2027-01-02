@@ -105,7 +105,7 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	eng.QueryField(engine.QueryField{
 		Key: "revisione", Names: []string{"revisione", "review"},
 		Label: "Prossima revisione di un documento controllato (es. revisione: +30g, revisione: <oggi)",
-		Kind:  "date", DateOnly: true,
+		Kind:  "date", DateOnly: true, Types: []string{TypePage},
 		Source: `select element_id, next_review as v from kb_pages where controlled and next_review is not null`,
 	})
 	return s

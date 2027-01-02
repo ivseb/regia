@@ -48,7 +48,7 @@ func (s *State) EngineError(w http.ResponseWriter, r *http.Request, err error) {
 		}
 	case errors.As(err, &qe):
 		// Errore della query con la posizione (unità UTF-16), per sottolinearlo nella barra.
-		WriteProblemDetails(w, r, Problem{Status: http.StatusUnprocessableEntity, Detail: qe.Msg, Code: "query.invalid", Field: "q", Pos: &qe.Pos, End: &qe.End})
+		WriteProblemDetails(w, r, Problem{Status: http.StatusUnprocessableEntity, Detail: qe.Msg, Code: cmp.Or(qe.Code, "query.invalid"), Params: qe.Params, Field: "q", Pos: &qe.Pos, End: &qe.End})
 	case errors.As(err, &ve):
 		problemFieldParams(w, r, http.StatusUnprocessableEntity, cmp.Or(ve.Code, "validation"), ve.Error(), ve.Field, ve.Params)
 	case errors.As(err, &cc):

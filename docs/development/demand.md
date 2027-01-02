@@ -31,11 +31,11 @@ In breve:
   - le parentesi aprono una sottoquery solo subito dopo `:` o `,` (nel testo libero restano parole); al massimo due livelli, niente ordinamento dentro;
   - **visibilità:** la sottoquery si risolve con le stesse regole della ricerca (`visibleWhere`, le regole di `CanRead` in SQL): trova solo elementi che la persona può leggere, e `presente` conta solo i collegamenti verso elementi leggibili, così una condizione non rivela un collegamento con un elemento nascosto; una chiave che la persona non vede vale come inesistente;
   - **sottoquery grandi:** fino a `search.SubqueryMaxIDs` elementi (2000) la sottoquery diventa un elenco di id; oltre entra nella query come SQL annidato (`subRef`, `inSQL` in `query_rel.go`), con le stesse condizioni e la stessa visibilità, senza tetto. Nei predicati è un `exists` per chiave primaria con `offset 0`, valutato riga per riga; nella risoluzione in id (`sqlb.set`) un `in (select …)` al primo livello, che Postgres trasforma in un join; per le relazioni si contano gli elementi distinti e, se la query esterna ha un tipo, si prendono tutti quelli con una relazione del tipo. Queste query si eseguono senza istruzione preparata (`sqlb.execArgs`, piano per i valori veri) e il testo di una sottoquery legge dal GIN fino a `ftsSubMaxIDs` corrispondenze invece di scorrere il tenant. Misure e scelte in [benchmark.md](../benchmark.md#sottoquery-oltre-2000-elementi-2026-12-01); la condizione usa gli indici `relations_out_idx` e `relations_in_idx`.
-- **Campi personalizzati:** per chiave o alias.
+- **Campi personalizzati:** per chiave o alias; se la chiave è già il nome di un campo di Regia (`scadenza`, `stato`) il nome è `campo_<chiave>`. Nei testi `*acme*` cerca chi lo contiene, senza badare a maiuscole e accenti; senza asterischi vale il testo esatto. Le durate si scrivono come nella scheda (`>2g3h`), con le ore al giorno del campo.
 - **Date:** `2026-11-24`, `oggi`, `ieri`, `settimana`, `mese`, `-7g`, `+30g`.
 - **Testo libero:** ricerca full-text; `parola*` per i prefissi; una chiave come `DEM-12` trova l'elemento.
-- **Ordinamento:** `ordina per: campo [asc|desc]` per qualunque campo ordinabile.
-- **Errori:** 422 `query.invalid` con `pos` ed `end` (unità UTF-16).
+- **Ordinamento:** `ordina per: campo [asc|desc]` per i campi che `GET /api/v1/query/fields` dà con `sortable`: date (anche quelle dei moduli, come `scadenza`), numeri, testi, sì/no ed elenchi. Chi non ha un valore sta in fondo nei due versi; a pari valore l'ordine è per chiave, così le pagine non si ripetono. Testi e titoli si ordinano senza badare a maiuscole e accenti (`text_sort_key`).
+- **Errori:** 422 `query.invalid` o `query.unsortable` (campo che non si ordina, con `params.name`) con `pos` ed `end` (unità UTF-16).
 
 Esempi:
 - `tipo: business_request fase: Triage, Valutazione urgenza: Alta aggiornata: -30g -assegnatario: me fornitori ordina per: fase`
@@ -47,7 +47,7 @@ Esempi:
 | metodo e percorso | cosa fa |
 | --- | --- |
 | `GET /api/v1/query/suggest?q=…&pos=…` | autocompletamento alla posizione del cursore (unità UTF-16): intervallo da sostituire, proposte, primo errore |
-| `GET /api/v1/query/fields` | campi interrogabili, con le opzioni degli elenchi (colonne della vista tabella) |
+| `GET /api/v1/query/fields` | campi interrogabili, con tutti i nomi (`names`), le opzioni degli elenchi, `sortable` e il verso di partenza (`sort_asc`): da qui nascono le intestazioni da premere e il menu «+ Filtro» |
 
 I moduli aggiungono campi con `eng.QueryField(engine.QueryField{...})`: nomi, sorgente `(element_id, v)` su colonne indicizzate, risoluzione dei nomi e suggerimenti (esempi in `internal/modules/architecture/query.go` e `internal/modules/demand/query.go`).
 

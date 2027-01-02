@@ -63,7 +63,7 @@ func Register(eng *engine.Service) *Service {
 	eng.QueryField(engine.QueryField{
 		Key: "sprint", Names: []string{"sprint"},
 		Label: "Sprint in cui è pianificato (chiave o titolo, es. WEB-12)",
-		Kind:  "ref", RefType: core.TypeSprint, RefTitles: true,
+		Kind:  "ref", RefType: core.TypeSprint, RefTitles: true, Types: []string{core.TypeEpic, core.TypeStory, core.TypeTask, core.TypeBug},
 		Source: `select r.source_id as element_id, r.target_id as v from relations r
 			join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = '` + core.RelPlannedIn + `'`,
 	})

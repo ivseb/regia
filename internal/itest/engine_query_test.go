@@ -307,7 +307,7 @@ func TestQueryLanguage(t *testing.T) {
 		{"urgenza: Altissima", "Altissima", "non è un'opzione"},
 		{"importo: abc", "abc", "non è un numero"},
 		{"creata: domenica", "domenica", "data «domenica» non valida"},
-		{"ordina per: colore", "colore", "non si può ordinare"},
+		{"ordina per: fornitore asc ordina per: titolo", "ordina per: titolo", "ordinamento già indicato"},
 		{"ordina per: fornitore asc fase: Inesistente", "Inesistente", "fase «Inesistente» inesistente"},
 		{"team: Inesistente", "Inesistente", "non trovato"},
 		{"titolo: x", "titolo", "serve solo per ordinare"},

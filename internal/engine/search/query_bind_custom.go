@@ -27,7 +27,9 @@ func (fv *fieldVals) flag(op string) bool {
 	return true
 }
 
-// customText: i valori di testo restano com'è scritto, gli intervalli hanno estremi opzionali.
+// customText: un valore di testo vale com'è scritto; con un asterisco davanti, in fondo o da tutte e due le
+// parti («*acme*») basta che il testo lo contenga, senza badare a maiuscole e accenti. Gli intervalli hanno
+// estremi opzionali.
 func customText(c *QClause) fieldVals {
 	var fv fieldVals
 	for _, v := range c.Values {
@@ -37,10 +39,30 @@ func customText(c *QClause) fieldVals {
 		case "range":
 			fv.vals = append(fv.vals, bval{op: "range", a: v.A, bb: v.B, hasA: v.A != "", hasB: v.B != ""})
 		default:
-			fv.vals = append(fv.vals, bval{op: v.Op, a: v.A})
+			op, a := v.Op, v.A
+			if pattern, ok := textPattern(a); ok && op == "eq" {
+				op, a = "like", pattern
+			}
+			fv.vals = append(fv.vals, bval{op: op, a: a})
 		}
 	}
 	return fv
+}
+
+// textPattern traduce gli asterischi ai bordi di un testo in un modello «like»; false se non ce ne sono.
+func textPattern(s string) (string, bool) {
+	word := strings.Trim(s, "*")
+	if word == s || word == "" {
+		return "", false
+	}
+	pattern := strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(word)
+	if strings.HasPrefix(s, "*") {
+		pattern = "%" + pattern
+	}
+	if strings.HasSuffix(s, "*") {
+		pattern += "%"
+	}
+	return pattern, true
 }
 
 // splitFlags separa i valori già validati dai flag «vuoto» e «presente».

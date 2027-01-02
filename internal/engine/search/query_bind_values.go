@@ -326,6 +326,13 @@ func (b *binder) numbers(c *QClause, f *qfield, integer bool) ([]bval, error) {
 			}
 			return n, nil
 		}
+		if f.custom != nil && f.custom.DataType == "duration" {
+			m, err := f.custom.Settings.Minutes(s)
+			if err != nil {
+				return nil, b.err(v.Pos, v.End, "«%s» non è una durata: scrivi ad esempio 2g 3h", s)
+			}
+			return m, nil
+		}
 		x, err := strconv.ParseFloat(strings.ReplaceAll(s, "_", ""), 64)
 		if err != nil {
 			return nil, b.err(v.Pos, v.End, "«%s» non è un numero (usa il punto per i decimali)", s)

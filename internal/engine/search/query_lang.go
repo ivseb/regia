@@ -41,9 +41,12 @@ type QueryError struct {
 	Msg string `json:"message"`
 	Pos int    `json:"pos"`
 	End int    `json:"end"`
+	// Code e Params traducono il messaggio nell'interfaccia; senza codice vale quello generico della query.
+	Code   string         `json:"-"`
+	Params map[string]any `json:"-"`
 }
 
-// Error restituisce il messaggio, che include la posizione (da 1) del frammento sbagliato.
+// Error restituisce il messaggio; il frammento sbagliato è in Pos ed End.
 func (e *QueryError) Error() string { return e.Msg }
 
 // qerr crea un errore per il frammento src[pos:end] (indici in byte).
@@ -52,7 +55,7 @@ func qerr(src string, pos, end int, format string, args ...any) *QueryError {
 	if e <= p {
 		e = p + 1
 	}
-	return &QueryError{Msg: fmt.Sprintf(format, args...) + fmt.Sprintf(" (posizione %d)", p+1), Pos: p, End: e}
+	return &QueryError{Msg: fmt.Sprintf(format, args...), Pos: p, End: e}
 }
 
 // u16 converte un indice in byte nell'indice UTF-16 corrispondente.
