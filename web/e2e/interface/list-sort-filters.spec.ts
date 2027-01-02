@@ -17,6 +17,8 @@ for (const path of [
   ),
 ])
   test(`${path}: ogni intestazione che si preme ordina nei due versi`, async ({ page }) => {
+    // Un clic per verso su ogni colonna: gli elenchi con più campi ne hanno oltre trenta.
+    test.setTimeout(150_000);
     await login(page, "admin");
     const first = page.waitForResponse((r) => r.url().includes("/api/v1/elements?q=") && !r.url().includes("limit=1"));
     await page.goto(path);
