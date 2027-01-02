@@ -33,7 +33,7 @@ const ABSENT: [path: string, present: string | RegExp, absent: [Control, string 
       ["link", "Esporta CSV"],
     ],
   ],
-  ["/risks?tab=incidents", "Nessun incidente.", [["checkbox", "solo gravi o significativi"]]],
+  ["/risks?tab=incidents", "Nessun incidente aperto.", [["checkbox", "solo gravi o significativi"]]],
   ["/deadlines", "Nessuna scadenza", [["search", /./]]],
   ["/approvals", /nessuna approvazione ti aspetta/, [["table", /.*/]]],
   ["/approvals/stalled", "Nessuna approvazione aperta negli iter che amministri.", [["table", /.*/]]],

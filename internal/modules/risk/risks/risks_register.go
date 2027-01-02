@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/csv"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -68,7 +69,9 @@ type RiskRegister struct {
 	Phases     []string       `json:"phases"`
 	Categories []string       `json:"categories"`
 	Matrix     *config.Matrix `json:"matrix"`
-	CanCreate  bool           `json:"can_create"`
+	// Bands: le fasce fra cui filtrare, di tutte le matrici usate dai rischi del registro.
+	Bands     []config.Band `json:"bands"`
+	CanCreate bool          `json:"can_create"`
 	// Partial: l'attore non legge il registro (risk.read): vede solo i rischi in cui è coinvolto.
 	Partial bool `json:"partial"`
 }
@@ -103,7 +106,7 @@ func (s *Service) Risks(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Ri
 	if len(ms) > 0 {
 		reg.Matrix = ms[0]
 	}
-	seenPhase, seenCat := map[string]bool{}, map[string]bool{}
+	seenPhase, seenCat, used := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	q := strings.ToLower(strings.TrimSpace(f.Q))
 	today := s.Today()
 	for _, r := range list {
@@ -111,6 +114,7 @@ func (s *Service) Risks(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Ri
 		if m == nil {
 			continue
 		}
+		used[m.ID] = true
 		if !seenPhase[r.Phase] && r.Phase != "" {
 			seenPhase[r.Phase] = true
 			reg.Phases = append(reg.Phases, r.Phase)
@@ -126,7 +130,28 @@ func (s *Service) Risks(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Ri
 		}
 		reg.Items = append(reg.Items, it)
 	}
+	reg.Bands = usedBands(ms, used)
 	return reg, nil
+}
+
+// usedBands unisce le fasce delle matrici usate, nell'ordine in cui le matrici sono elencate; senza rischi valgono quelle
+// della prima. Il filtro confronta la chiave: la stessa chiave in due matrici è una voce sola, con i nomi che ha nell'una e nell'altra.
+func usedBands(ms []*config.Matrix, used map[string]bool) []config.Band {
+	out := []config.Band{}
+	for i, m := range ms {
+		if !used[m.ID] && (len(used) > 0 || i > 0) {
+			continue
+		}
+		for _, b := range m.Bands {
+			at := slices.IndexFunc(out, func(x config.Band) bool { return x.Key == b.Key })
+			if at < 0 {
+				out = append(out, b)
+			} else if !slices.Contains(strings.Split(out[at].Name, " / "), b.Name) {
+				out[at].Name += " / " + b.Name
+			}
+		}
+	}
+	return out
 }
 
 // registerItem compone la riga del registro di un rischio e dice se è ancora aperto.

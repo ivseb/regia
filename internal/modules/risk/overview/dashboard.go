@@ -2,17 +2,19 @@ package overview
 
 import (
 	"context"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/risk/config"
 	"regia/internal/modules/risk/core"
 	"regia/internal/modules/risk/incidents"
 	"regia/internal/modules/risk/providers"
 	"regia/internal/modules/risk/risks"
 )
 
-// Dashboard è il cruscotto "Rischi e incidenti": heatmap della matrice predefinita, rischi
+// Dashboard è il cruscotto "Rischi e incidenti": heatmap di una matrice (shownMatrix), rischi
 // oltre la soglia, fornitori critici e contratti in scadenza, incidenti aperti con le
 // notifiche normative in scadenza.
 type Dashboard struct {
@@ -56,12 +58,26 @@ func (s *Service) dashboardProviders(ctx context.Context, tx pgx.Tx, actor engin
 func (s *Service) dashboardIncidents(ctx context.Context, tx pgx.Tx, actor engine.Actor, d *Dashboard) error {
 	var err error
 	if d.Sees["incidents"] {
-		if d.Incidents, err = s.Incidents(ctx, tx, actor, "", true, false); err != nil {
+		if d.Incidents, _, err = s.Incidents(ctx, tx, actor, "", true, false); err != nil {
 			return err
 		}
 		if d.Notifications, err = s.OpenNotifications(ctx, tx); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// shownMatrix sceglie la matrice da disegnare: la prima con rischi aperti, perché una griglia vuota accanto a rischi
+// valutati con un'altra matrice farebbe credere che non ce ne siano.
+func shownMatrix(ms []*config.Matrix, open []risks.RiskItem) *config.Matrix {
+	for _, m := range ms {
+		if slices.ContainsFunc(open, func(r risks.RiskItem) bool { return r.MatrixID == m.ID }) {
+			return m
+		}
+	}
+	if len(ms) > 0 {
+		return ms[0]
 	}
 	return nil
 }
@@ -85,15 +101,15 @@ func (s *Service) DashboardView(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	if len(ms) > 0 && d.Sees["risks"] {
-		if d.Heatmap, err = s.HeatmapOf(ctx, tx, ms[0]); err != nil {
-			return nil, err
-		}
-	}
 	reg := &risks.RiskRegister{}
 	if d.Sees["risks"] {
 		if reg, err = s.Risks(ctx, tx, actor, risks.RiskFilter{Phase: risks.PhaseOpen}); err != nil {
 			return nil, err
+		}
+		if m := shownMatrix(ms, reg.Items); m != nil {
+			if d.Heatmap, err = s.HeatmapOf(ctx, tx, m); err != nil {
+				return nil, err
+			}
 		}
 	}
 	d.OpenRisks = len(reg.Items)

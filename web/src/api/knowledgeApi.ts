@@ -362,7 +362,7 @@ export const kb = {
     call<{ items: AccessEntry[] }>("POST", `/kb/spaces/${q(key)}/access`, g),
   revoke: (key: string, id: string) => call<{ items: AccessEntry[] }>("DELETE", `/kb/spaces/${q(key)}/access/${q(id)}`),
   search: (key: string, text: string) =>
-    call<{ items: SearchHit[] }>("GET", `/kb/spaces/${q(key)}/search?q=${q(text)}`),
+    call<{ items: SearchHit[]; more: boolean }>("GET", `/kb/spaces/${q(key)}/search?q=${q(text)}`),
   templates: (key: string) => call<{ items: Template[] }>("GET", `/kb/spaces/${q(key)}/templates`),
   createTemplate: (key: string, t: Partial<Template>) => call<Template>("POST", `/kb/spaces/${q(key)}/templates`, t),
   updateTemplate: (id: string, t: Partial<Template>) => call<Template>("PATCH", `/kb/templates/${q(id)}`, t),

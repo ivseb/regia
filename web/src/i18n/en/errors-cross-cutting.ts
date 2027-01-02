@@ -16,6 +16,8 @@ export default {
 
   "errors.validation.devsecops.service_unknown": "Unknown service: {service}.",
   "errors.validation.devsecops.change_other_request": "Change {change} is already linked to another request.",
+  "errors.validation.devsecops.environment_unknown":
+    "The organization has no environment “{environment}”: choose one from the list.",
   "errors.validation.devsecops.plan_duplicate": "There is already a planned release {version} in {environment}.",
   "errors.validation.devsecops.asset_release_duplicate":
     "{asset} already has a release with change {change}: edit that one.",

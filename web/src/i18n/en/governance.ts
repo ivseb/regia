@@ -212,6 +212,7 @@ export default {
   "governance.compliance.applies_only_where_it": "Applies only where the rules bring it:",
   "governance.compliance.summary_written_by_you_never":
     "Summary written by you (never the protected text of the standard)",
+  "governance.compliance.nothing_to_fix": "No requirement to fix. Remove the filter to see them all.",
   "governance.compliance.only_requirements_to_fix": "Only requirements to fix",
   "governance.compliance.suspend": "Suspend",
   "governance.compliance.sospesa": "suspended",
@@ -1344,9 +1345,15 @@ export default {
   "governance.risks.no_supplier": "No providers.",
   "governance.risks.no_critical_supplier": "No critical providers.",
   "governance.risks.no_incident": "No incidents.",
+  "governance.risks.incidents_cut": "These are the {count} most recent incidents: search or filter to find the others.",
   "governance.risks.no_open_incident": "No open incidents.",
   "governance.risks.no_risk_open_beyond_the": "No open risks over the threshold.",
   "governance.risks.no_risk_with_these_filters": "No risks match these filters.",
+  "governance.risks.outside_heatmap": {
+    one: "{count} open risk is not in the grid: it uses another matrix or has not been assessed yet.",
+    other: "{count} open risks are not in the grid: they use another matrix or have not been assessed yet.",
+  },
+  "governance.risks.open_register": "Open the register",
   "governance.risks.no_matrix_configured": "No matrix configured.",
   "governance.risks.name_company_name_or_lei": "name, legal name or LEI",
   "governance.risks.not_critical": "not critical",

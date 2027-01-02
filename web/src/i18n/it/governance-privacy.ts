@@ -142,6 +142,7 @@ export default {
     "Gli incidenti che il DPO ha segnato come violazione di dati personali. La notifica all'autorità di controllo è dovuta senza ingiustificato ritardo e, ove possibile, entro {hours} ore da quando se ne è venuti a conoscenza: qui si conta dalla rilevazione.",
   "governance.privacy.breach.legalNote":
     "Riferimento: art. 33 GDPR, notifica all'autorità di controllo entro 72 ore dal momento in cui se ne viene a conoscenza.",
+  "governance.privacy.breach.noOthers": "Non ci sono altri incidenti.",
   "governance.privacy.breach.showAll": "Mostra anche gli altri incidenti",
   "governance.privacy.breach.empty":
     "Nessuna violazione segnata. Gli incidenti che toccano dati personali compaiono qui sotto, in «Da valutare», finché non decidi se sono una violazione.",

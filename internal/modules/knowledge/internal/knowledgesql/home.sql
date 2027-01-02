@@ -22,7 +22,7 @@ left join kb_pages k on k.tenant_id = e.tenant_id and k.element_id = e.id
 left join members m on m.tenant_id = e.tenant_id and m.id = e.updated_by
 where e.space_id = any(sqlc.arg(space_ids)::uuid[]) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
   and k.controlled and k.next_review <= current_date + 30
-order by k.next_review limit 10;
+order by k.next_review limit sqlc.arg(max_rows);
 
 
 -- name: HomeToReview :many
@@ -38,4 +38,4 @@ where e.space_id = any(sqlc.arg(space_ids)::uuid[]) and e.deleted_at is null and
   and o.category = 'in_progress' and exists (select 1 from role_assignments sh
 	join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key in ('doc_reviewer', 'doc_approver')
 	where sh.element_id = e.id and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, sqlc.arg(member_id)::uuid))
-order by e.updated_at desc limit 10;
+order by e.updated_at desc limit sqlc.arg(max_rows);

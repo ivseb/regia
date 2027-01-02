@@ -185,6 +185,11 @@ export function MappingWorkbench() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
+              {q && others.length === 0 && (
+                <p role="status" className="m-0 text-[12.5px] text-muted">
+                  {tr("scale.empty")}
+                </p>
+              )}
               {others.map((c) => (
                 <ControlOption key={c.key} c={c} checked={control === c.key} onPick={() => setControl(c.key)} />
               ))}

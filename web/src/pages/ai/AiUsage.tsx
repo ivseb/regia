@@ -113,7 +113,6 @@ export function AiUsage() {
                   : t(`ai.budget.${b.state}`, { percent: fmtNumber(Math.floor(b.percent)) })}
               </p>
             )}
-            <YieldPanel />
             <Table title={t("ai.usage.byFeature")} rows={u.by_feature} label={(r) => featureName(r.label)} />
             <Table title={t("ai.usage.byMember")} rows={u.by_member} label={(r) => r.label || t("ai.usage.nobody")} />
             <Table title={t("ai.usage.byModel")} rows={u.by_model} label={(r) => r.key} />
@@ -163,6 +162,8 @@ export function AiUsage() {
             </section>
           </>
         )}
+        {/* La resa ha un periodo suo, che non dipende dal mese scelto: si legge anche senza chiamate nel mese. */}
+        {u && <YieldPanel />}
       </div>
     </>
   );

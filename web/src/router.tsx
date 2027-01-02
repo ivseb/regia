@@ -1300,7 +1300,12 @@ const waiverClassesRoute = createRoute({
   component: DerogheClassiPage,
 });
 const ScadenzePage = lazyRouteComponent(() => import("./pages/governance/Deadlines"), "ScadenzePage");
-const deadlinesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/deadlines", component: ScadenzePage });
+const deadlinesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/deadlines",
+  validateSearch: validateDeadlinesSearch,
+  component: ScadenzePage,
+});
 // Quattro occhi: modifiche sensibili in attesa di una seconda approvazione.
 const ModifichePage = lazyRouteComponent(() => import("./pages/approvals/FourEyes"), "ModifichePage");
 const ModificaPage = lazyRouteComponent(() => import("./pages/approvals/FourEyes"), "ModificaPage");
@@ -1583,6 +1588,8 @@ export type RisksSearch = {
   search?: string;
   all?: boolean;
   severe?: boolean;
+  /** Registro dei fornitori ICT: solo quelli critici. */
+  critical?: boolean;
   report?: boolean;
   /** Elemento (progetto o richiesta) a cui il rischio nuovo si collega fin dall'inizio. */
   element?: string;
@@ -1593,7 +1600,7 @@ export const risksRoute = createRoute({
   path: "/risks",
   // I filtri dei registri stanno nell'indirizzo: tornando «indietro» da un rischio o da un
   // incidente l'elenco è come lo si era lasciato. Rischi: q, fase («tutte» = nessun filtro di fase),
-  // livello, trattamento, categoria, oltre; incidenti: cerca, tutti (anche i chiusi), gravi.
+  // livello, trattamento, categoria, oltre; incidenti: cerca, tutti (anche i chiusi), gravi; fornitori: cerca, critici.
   validateSearch: (s: Record<string, unknown>): RisksSearch => ({
     tab: RISK_TAB_KEYS.includes(s.tab as RiskTabKey) ? (s.tab as RiskTabKey) : undefined,
     q: searchText(s.q),
@@ -1605,6 +1612,7 @@ export const risksRoute = createRoute({
     search: searchText(s.search),
     all: s.all === true || s.all === "true" || s.all === 1 ? true : undefined,
     severe: s.severe === true || s.severe === "true" || s.severe === 1 ? true : undefined,
+    critical: searchFlag(s.critical),
     report: s.report === true || s.report === "true" || s.report === 1 ? true : undefined,
     element: searchText(s.element),
   }),
@@ -1647,9 +1655,10 @@ const globalSearchRoute = createRoute({
   path: "/search",
   validateSearch: (s: Record<string, unknown>) => ({ q: searchText(s.q), kind: searchText(s.kind) }),
   component: function SearchRoute() {
+    const { q, kind } = globalSearchRoute.useSearch();
     return (
       <Suspense fallback={eaLoading}>
-        <GlobalSearch {...globalSearchRoute.useSearch()} />
+        <GlobalSearch q={q} kind={kind} />
       </Suspense>
     );
   },
@@ -1820,10 +1829,13 @@ const ContinuityConfigPage = lazy(() =>
 const continuityRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/architecture/continuity",
-  validateSearch: (s: Record<string, unknown>): { capability?: string; team?: string; kind?: string } => ({
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { capability?: string; team?: string; kind?: string; high?: boolean } => ({
     capability: searchText(s.capability),
     team: searchText(s.team),
     kind: searchText(s.kind),
+    high: searchFlag(s.high),
   }),
   component: function ContinuityRoute() {
     const search = continuityRoute.useSearch();

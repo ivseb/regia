@@ -1,7 +1,6 @@
 // Architettura → Continuità (docs/development/continuity.md, «Interfaccia»): riepilogo e il «cosa
 // manca» con le incoerenze raggruppate per gravità, ognuna con la frase, l'azione diretta e il
 // lavoro da creare nel team. Filtri per capability, team e tipo nella query string.
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { EntitySelect, Select } from "../../components/select";
@@ -12,7 +11,7 @@ import { ISSUE_CODES, continuityApi, groupBySeverity, type Summary } from "../..
 import { ContinuityError, ContinuityNav, IssueRow, NotReady, SeverityLabel } from "./ui";
 import { WhoCanDoIt } from "../../components/WhoCanDoIt";
 
-export type ContinuitySearch = { capability?: string; team?: string; kind?: string };
+export type ContinuitySearch = { capability?: string; team?: string; kind?: string; high?: boolean };
 
 export function ContinuityPage({ search }: { search: ContinuitySearch }) {
   const t = useT();
@@ -35,7 +34,7 @@ export function ContinuityPage({ search }: { search: ContinuitySearch }) {
     staleTime: 60000,
   });
   const blocked = !!d?.summary?.critical_functions && caps.data?.items?.length === 0;
-  const [high, setHigh] = useState(false);
+  const high = !!search.high;
   const issues = (d?.issues ?? []).filter((issue) => !high || issue.severity === "high");
   const filtered = high || !!(search.capability || search.team || search.kind);
   return (
@@ -66,7 +65,7 @@ export function ContinuityPage({ search }: { search: ContinuitySearch }) {
               {t("continuity.missing.title")}
             </SectionTitle>
             <label className="inline-flex min-h-11 w-fit items-center gap-2 font-semibold">
-              <input type="checkbox" checked={high} onChange={(e) => setHigh(e.target.checked)} />
+              <input type="checkbox" checked={high} onChange={(e) => set({ high: e.target.checked || undefined })} />
               {t("ux.highOnly")}
             </label>
             <div className="flex flex-wrap items-end gap-3">
@@ -112,10 +111,7 @@ export function ContinuityPage({ search }: { search: ContinuitySearch }) {
                 <button
                   type="button"
                   className="btn"
-                  onClick={() => {
-                    setHigh(false);
-                    void nav({ to: "/architecture/continuity", search: {}, replace: true });
-                  }}
+                  onClick={() => void nav({ to: "/architecture/continuity", search: {}, replace: true })}
                 >
                   {t("continuity.filter.clear")}
                 </button>

@@ -251,7 +251,7 @@ left join members m on m.tenant_id = x.tenant_id and m.id = x.postmortem_by
 where ($1::text = '' or e.title ilike '%' || $1::text || '%' or (e.ref) ilike $1::text)
   and (not $2::bool or coalesce(o.category, '') not in ('done', 'cancelled')) and (not $3::bool or x.is_major)
   and ($4::bool or element_involved(e.id, $5::uuid))
-order by x.detected_at desc limit 500
+order by x.detected_at desc, e.id limit $6::int
 `
 
 type ListIncidentsParams struct {
@@ -260,6 +260,7 @@ type ListIncidentsParams struct {
 	MajorOnly bool
 	SeesAll   bool
 	Member    *string
+	MaxRows   int32
 }
 
 type ListIncidentsRow struct {
@@ -296,6 +297,7 @@ func (q *Queries) ListIncidents(ctx context.Context, arg ListIncidentsParams) ([
 		arg.MajorOnly,
 		arg.SeesAll,
 		arg.Member,
+		arg.MaxRows,
 	)
 	if err != nil {
 		return nil, err

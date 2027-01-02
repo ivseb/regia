@@ -13,9 +13,3 @@ export function useDropBadSearch(error: unknown, active: boolean, clear: () => v
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bad]);
 }
-
-/** Giorno in forma AAAA-MM-GG che esiste davvero; ogni altra cosa vale «non detto». */
-export function validDay(v: unknown): string | undefined {
-  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return undefined;
-  return Number.isNaN(new Date(v + "T00:00:00").getTime()) ? undefined : v;
-}

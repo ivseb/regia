@@ -24,7 +24,7 @@ test("registro con frasi, filtro per area e riquadro «Ultime modifiche qui»", 
     await expect(righe.filter({ hasText: "Processo modificato" }).first()).toBeVisible();
     await expect(righe.filter({ hasText: "Nuovo gruppo" }).first()).toBeVisible();
     await scegli(page.getByRole("combobox", { name: "Area" }), "Processi");
-    await page.getByRole("button", { name: "Filtra" }).click();
+    await page.getByRole("button", { name: "Filtra", exact: true }).click();
     await expect(righe.filter({ hasText: "Processo modificato" }).first()).toBeVisible();
     await expect(righe.filter({ hasText: "Nuovo gruppo" })).toHaveCount(0);
     // Nessuna riga resta con il solo codice: ogni azione del filtro ha la sua frase.

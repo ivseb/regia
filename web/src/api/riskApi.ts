@@ -70,6 +70,8 @@ export type RiskRegister = {
   phases: string[];
   categories: string[];
   matrix: Matrix | null;
+  /** Le fasce fra cui filtrare, di tutte le matrici usate dai rischi del registro. */
+  bands: Matrix["bands"];
   can_create: boolean;
   partial?: boolean;
 };
@@ -530,7 +532,7 @@ export const riskApi = {
   deleteEntity: (id: string) => call<void>("DELETE", `/ict/entities/${q(id)}`),
 
   incidents: (f: { q?: string; open?: boolean; severe?: boolean } = {}) =>
-    call<{ items: IncidentItem[]; partial?: boolean }>("GET", `/incidents${queryString(f)}`),
+    call<{ items: IncidentItem[]; more: boolean; partial?: boolean }>("GET", `/incidents${queryString(f)}`),
   createIncident: (in_: IncidentInput) => call<IncidentView>("POST", "/incidents", in_),
   incident: (ref: string) => call<IncidentView>("GET", `/incidents/${q(ref)}`),
   updateIncident: (ref: string, in_: IncidentInput) => call<IncidentView>("PATCH", `/incidents/${q(ref)}`, in_),

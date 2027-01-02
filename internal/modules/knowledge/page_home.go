@@ -66,7 +66,7 @@ func (s *Service) Home(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Hom
 	for _, r := range recent {
 		h.Recent = append(h.Recent, Recent(r))
 	}
-	due, err := q.HomeReviewDue(ctx, ids)
+	due, err := q.HomeReviewDue(ctx, knowledgesql.HomeReviewDueParams{SpaceIds: ids, MaxRows: homeShown})
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +74,7 @@ func (s *Service) Home(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Hom
 		h.ReviewDue = append(h.ReviewDue, Recent(r))
 	}
 	if actor.MemberID != "" {
-		toReview, err := q.HomeToReview(ctx, knowledgesql.HomeToReviewParams{SpaceIds: ids, MemberID: actor.MemberID})
+		toReview, err := q.HomeToReview(ctx, knowledgesql.HomeToReviewParams{SpaceIds: ids, MemberID: actor.MemberID, MaxRows: homeShown})
 		if err != nil {
 			return nil, err
 		}

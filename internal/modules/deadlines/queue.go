@@ -128,6 +128,60 @@ type Queue struct {
 	Items   []Item         `json:"items"`
 	Counts  map[string]int `json:"counts"` // per tipo di riga, prima dei filtri sul tipo
 	Overdue int            `json:"overdue"`
+	// Bodies: gli organi che hanno qualcosa in coda, prima di ogni filtro; sono le voci fra cui scegliere.
+	Bodies []Body `json:"bodies"`
+}
+
+// Body è un organo fra cui filtrare; Value è ciò che si passa nel filtro.
+type Body struct {
+	Value string `json:"value"`
+	Name  string `json:"name"`
+}
+
+// matches dice se la riga passa i filtri, tranne quello sul tipo: i totali per tipo si contano prima.
+func (f Filter) matches(it Item) bool {
+	switch {
+	case f.Within > 0 && it.DaysLeft > f.Within:
+		return false
+	case f.Status != "" && it.Status != f.Status:
+		return false
+	case f.Body != "" && !strings.EqualFold(f.Body, it.BodyID) && !strings.EqualFold(f.Body, it.BodyKind) && !strings.EqualFold(f.Body, it.Body):
+		return false
+	}
+	return true
+}
+
+// addBody mette l'organo della riga fra le scelte, una volta sola. Alcune righe portano solo il nome, senza l'organo.
+func (q *Queue) addBody(it Item) {
+	if it.Body == "" {
+		return
+	}
+	b := Body{Value: it.BodyID, Name: it.Body}
+	if b.Value == "" {
+		b.Value = it.Body
+	}
+	if !slices.Contains(q.Bodies, b) {
+		q.Bodies = append(q.Bodies, b)
+	}
+}
+
+// add conta la riga e, se passa anche il filtro sul tipo, la mette in coda.
+func (q *Queue) add(it Item, f Filter) {
+	q.addBody(it)
+	if !f.matches(it) {
+		return
+	}
+	q.Counts[it.Kind]++
+	if f.Kind != "" && it.Kind != f.Kind {
+		return
+	}
+	if it.Actions == nil {
+		it.Actions = []string{}
+	}
+	if it.DaysLeft < 0 {
+		q.Overdue++
+	}
+	q.Items = append(q.Items, it)
 }
 
 // List raccoglie le righe di tutte le sorgenti, le filtra e le mette in ordine di scadenza.
@@ -143,7 +197,7 @@ func List(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Filter) (*Queue,
 	if err != nil {
 		return nil, err
 	}
-	q := &Queue{Items: []Item{}, Counts: map[string]int{}}
+	q := &Queue{Items: []Item{}, Counts: map[string]int{}, Bodies: []Body{}}
 	for _, s := range list {
 		if len(s.Modules) > 0 && !modules.AnyOn(off, s.Modules...) {
 			continue
@@ -153,26 +207,7 @@ func List(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Filter) (*Queue,
 			return nil, err
 		}
 		for _, it := range items {
-			if f.Within > 0 && it.DaysLeft > f.Within {
-				continue
-			}
-			if f.Status != "" && it.Status != f.Status {
-				continue
-			}
-			if f.Body != "" && !strings.EqualFold(f.Body, it.BodyID) && !strings.EqualFold(f.Body, it.BodyKind) && !strings.EqualFold(f.Body, it.Body) {
-				continue
-			}
-			q.Counts[it.Kind]++
-			if f.Kind != "" && it.Kind != f.Kind {
-				continue
-			}
-			if it.Actions == nil {
-				it.Actions = []string{}
-			}
-			if it.DaysLeft < 0 {
-				q.Overdue++
-			}
-			q.Items = append(q.Items, it)
+			q.add(it, f)
 		}
 	}
 	slices.SortStableFunc(q.Items, func(a, b Item) int {
@@ -181,6 +216,7 @@ func List(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Filter) (*Queue,
 		}
 		return strings.Compare(a.Key, b.Key)
 	})
+	slices.SortFunc(q.Bodies, func(a, b Body) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
 	return q, nil
 }
 

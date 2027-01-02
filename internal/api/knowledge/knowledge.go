@@ -223,8 +223,8 @@ func (s *Server) kbRevoke(w http.ResponseWriter, r *http.Request, p *auth.Princi
 // kbSearch cerca nelle pagine di uno spazio il testo indicato (parametro q).
 func (s *Server) kbSearch(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	KbJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		items, err := s.Knowledge.Search(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("key"), r.URL.Query().Get("q"))
-		return listOf(items), err
+		items, more, err := s.Knowledge.Search(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("key"), r.URL.Query().Get("q"))
+		return searchPage{Items: items, More: more}, err
 	})
 }
 

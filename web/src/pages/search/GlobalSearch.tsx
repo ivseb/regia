@@ -33,25 +33,25 @@ function Excerpt({ text, term }: { text: string; term: string }) {
   );
 }
 
-export function GlobalSearch({ q = "", tipo = "" }: { q?: string; tipo?: string }) {
+export function GlobalSearch({ q = "", kind = "" }: { q?: string; kind?: string }) {
   const t = useT();
   const tn = useTypeNames();
   const navigate = useNavigate();
   const me = useQuery({ queryKey: ["me"], queryFn: api.me }).data;
   const types = useSearchTypes(me);
-  const related = useRelatedResults(me, q, tipo);
+  const related = useRelatedResults(me, q, kind);
   const directory = !!me && pathVisible(me, "/requests");
   const people = useQuery({
     queryKey: ["global-people", me?.active_tenant?.member_id, q],
     queryFn: () => searchEntities("member", q, { limit: 30 }),
-    enabled: directory && q.length >= 2 && (!tipo || tipo === "people"),
+    enabled: directory && q.length >= 2 && (!kind || kind === "people"),
     retry: false,
     staleTime: 15_000,
   });
   const units = useQuery({
     queryKey: ["global-units", me?.active_tenant?.member_id, q],
     queryFn: () => orgApi.units({ q, limit: 30 }),
-    enabled: directory && q.length >= 2 && (!tipo || tipo === "units"),
+    enabled: directory && q.length >= 2 && (!kind || kind === "units"),
     retry: false,
     staleTime: 15_000,
   });
@@ -61,7 +61,7 @@ export function GlobalSearch({ q = "", tipo = "" }: { q?: string; tipo?: string 
   useEffect(() => setText(q), [q]);
   const run = (term: string, scope: string) =>
     navigate({ to: "/search", search: { q: term.trim(), kind: scope || undefined } });
-  const query = paletteQuery(q, tipo ? types.filter((k) => k === tipo) : types);
+  const query = paletteQuery(q, kind ? types.filter((k) => k === kind) : types);
   const search = useInfiniteQuery({
     queryKey: ["search", "global", me?.active_tenant?.member_id, query],
     queryFn: ({ pageParam }) => api.search(query!, pageParam, 24, { documents: true }),
@@ -88,7 +88,7 @@ export function GlobalSearch({ q = "", tipo = "" }: { q?: string; tipo?: string 
           className="mb-2 flex flex-wrap items-end gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            run(text, tipo);
+            run(text, kind);
           }}
         >
           <label className="flex min-w-0 flex-[2_1_18rem] flex-col gap-1">
@@ -108,7 +108,7 @@ export function GlobalSearch({ q = "", tipo = "" }: { q?: string; tipo?: string 
           </label>
           <label className="flex min-w-0 flex-[1_1_12rem] flex-col gap-1">
             <span className="label">{t("palette.scope")}</span>
-            <Select value={tipo} onChange={(e) => run(text, e.target.value)}>
+            <Select value={kind} onChange={(e) => run(text, e.target.value)}>
               <option value="">{t("palette.all")}</option>
               {directory && <option value="people">{t("keyboard.group.people")}</option>}
               {directory && <option value="units">{t("keyboard.group.units")}</option>}
@@ -125,7 +125,7 @@ export function GlobalSearch({ q = "", tipo = "" }: { q?: string; tipo?: string 
           </label>
           <button className="btn btn-primary">{t("palette.submit")}</button>
         </form>
-        {tipo && (
+        {kind && (
           <button className="btn" onClick={() => run(text, "")}>
             {t("palette.reset")}
           </button>

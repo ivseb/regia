@@ -22,6 +22,7 @@ import { fmtDate, fmtDateTime } from "../../i18n/format";
 import type { Key } from "../../i18n/core";
 import { Describe } from "../todo/Notifications";
 import { dayText } from "./parts";
+import { nextOffset, problemsOf } from "./problemPages";
 import { SupplierWork } from "./ExternalWork";
 import { AppWork } from "./AppWork";
 
@@ -347,20 +348,18 @@ export function FornitoreHome({ app }: { app?: string }) {
   );
 }
 
-const STEP = 50;
-
 function Problems({ app, appTitle }: { app?: string; appTitle?: string }) {
   const t = useT();
-  const [limit, setLimit] = useState(STEP);
-  const list = useQuery({
-    queryKey: ["supplier-vulns", app ?? "", limit],
-    queryFn: () => providersApi.vulns({ application: app, limit }),
+  const list = useInfiniteQuery({
+    queryKey: ["supplier-vulns", app ?? ""],
+    queryFn: ({ pageParam }) => providersApi.vulns({ application: app, offset: pageParam }),
+    initialPageParam: 0,
+    getNextPageParam: (_, pages) => nextOffset(pages),
     refetchInterval: REFRESH,
     placeholderData: (p) => p,
   });
   const { act, said } = useAct();
-  const items = list.data?.items ?? [];
-  const total = list.data?.total ?? 0;
+  const { items, total } = problemsOf(list.data?.pages ?? []);
   return (
     <section className="flex flex-col px-4 md:px-7" aria-labelledby="problemi">
       <div className="flex flex-wrap items-baseline gap-x-3 border-b-2 border-rule pb-1.5">
@@ -393,9 +392,14 @@ function Problems({ app, appTitle }: { app?: string; appTitle?: string }) {
           <ProblemRow key={v.id} v={v} pending={act.isPending} onAct={(action) => act.mutate({ id: v.id, action })} />
         ))}
       </ul>
-      {items.length < total && limit < 200 && (
+      {list.hasNextPage && (
         <div className="pt-3">
-          <button type="button" className="btn" onClick={() => setLimit((l) => Math.min(200, l + STEP))}>
+          <button
+            type="button"
+            className="btn"
+            disabled={list.isFetchingNextPage}
+            onClick={() => void list.fetchNextPage()}
+          >
             {t("suppliers.problems.more", { count: total - items.length })}
           </button>
         </div>

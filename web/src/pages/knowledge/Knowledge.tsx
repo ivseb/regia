@@ -276,7 +276,7 @@ export function KnowledgeHome() {
       <div className="grid min-w-0 grid-cols-1 gap-8 px-4 pb-10 md:px-7 lg:grid-cols-[minmax(0,1fr)_380px]">
         <section className="flex min-w-0 flex-col gap-2" aria-label={t("knowledge.main.home.spaces")}>
           <SectionTitle
-            aside={<span className="font-mono text-[11.5px] text-muted tabular">{h?.spaces.length || ""}</span>}
+            aside={<span className="font-mono text-[11.5px] text-muted tabular">{spaces.length || ""}</span>}
           >
             {t("knowledge.main.home.spaces")}
           </SectionTitle>
@@ -345,11 +345,15 @@ export function KnowledgeHome() {
           {h && h.to_review.length > 0 && <RecentList title={t("knowledge.main.home.toReview")} items={h.to_review} />}
           {h && h.review_due.length > 0 && (
             <div id="revisioni" className="scroll-mt-4">
-              <RecentList title={t("knowledge.main.home.reviewDue")} items={h.review_due} />
+              <RecentList
+                title={t("knowledge.main.home.reviewDue")}
+                items={h.review_due}
+                total={h.indicators.review_overdue + h.indicators.review_soon}
+              />
             </div>
           )}
-          {h && h.open_threads.length > 0 && <OpenThreads items={h.open_threads} />}
-          {h && h.campaigns.length > 0 && <Campaigns items={h.campaigns} />}
+          {h && h.open_threads.length > 0 && <OpenThreads items={h.open_threads} total={h.indicators.open_threads} />}
+          {h && h.campaigns.length > 0 && <Campaigns items={h.campaigns} total={h.indicators.campaigns_active} />}
           {h && h.recent.length > 0 && <RecentList title={t("knowledge.main.home.recent")} items={h.recent} />}
         </div>
       </div>
@@ -456,15 +460,32 @@ function IndicatorStrip({ h }: { h: Home }) {
   );
 }
 
+/** Quante righe della home si vedono insieme: le altre si sfogliano. */
+const HOME_ROWS = 10;
+
+/** Sotto un elenco della home: le pagine e, se il server ne ha mandate meno di quante ne conta, quante ne mancano. */
+function HomeRest({ controls, shown, total = shown }: { controls: ReactNode; shown: number; total?: number }) {
+  const t = useT();
+  return (
+    <>
+      {controls}
+      {total > shown && (
+        <p className="m-0 text-[12.5px] text-muted">{t("knowledge.main.home.cut", { shown, total })}</p>
+      )}
+    </>
+  );
+}
+
 function MyReadings({ items }: { items: Home["my_readings"] }) {
   const t = useT();
+  const page = usePages(items, "readings", HOME_ROWS);
   return (
     <section id="da-leggere" className="flex scroll-mt-4 flex-col gap-1" aria-label={t("knowledge.main.mine.title")}>
       <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{items.length}</span>}>
         {t("knowledge.main.mine.title")}
       </SectionTitle>
       <ul className="m-0 flex list-none flex-col p-0">
-        {items.map((r) => (
+        {page.items.map((r) => (
           <li key={r.key + r.name}>
             <Link
               to="/documents/$key"
@@ -486,12 +507,14 @@ function MyReadings({ items }: { items: Home["my_readings"] }) {
           </li>
         ))}
       </ul>
+      <HomeRest controls={page.controls} shown={items.length} />
     </section>
   );
 }
 
-function OpenThreads({ items }: { items: Home["open_threads"] }) {
+function OpenThreads({ items, total }: { items: Home["open_threads"]; total: number }) {
   const t = useT();
+  const page = usePages(items, "threads", HOME_ROWS);
   return (
     <section
       id="commenti-aperti"
@@ -500,7 +523,7 @@ function OpenThreads({ items }: { items: Home["open_threads"] }) {
     >
       <SectionTitle>{t("knowledge.main.threads.title")}</SectionTitle>
       <ul className="m-0 flex list-none flex-col p-0">
-        {items.map((th) => (
+        {page.items.map((th) => (
           <li key={th.thread_id}>
             <Link
               to="/documents/$key"
@@ -519,17 +542,19 @@ function OpenThreads({ items }: { items: Home["open_threads"] }) {
           </li>
         ))}
       </ul>
+      <HomeRest controls={page.controls} shown={items.length} total={total} />
     </section>
   );
 }
 
-function Campaigns({ items }: { items: Home["campaigns"] }) {
+function Campaigns({ items, total }: { items: Home["campaigns"]; total: number }) {
   const t = useT();
+  const page = usePages(items, "campaigns", HOME_ROWS);
   return (
     <section id="campagne" className="flex scroll-mt-4 flex-col gap-1" aria-label={t("knowledge.main.campaigns.title")}>
       <SectionTitle>{t("knowledge.main.campaigns.title")}</SectionTitle>
       <ul className="m-0 flex list-none flex-col p-0">
-        {items.map((c) => (
+        {page.items.map((c) => (
           <li key={c.key + c.name}>
             <Link
               to="/documents/$key"
@@ -561,17 +586,29 @@ function Campaigns({ items }: { items: Home["campaigns"] }) {
           </li>
         ))}
       </ul>
+      <HomeRest controls={page.controls} shown={items.length} total={total} />
     </section>
   );
 }
 
-function RecentList({ title, items, empty }: { title: string; items: Recent[]; empty?: string }) {
+function RecentList({
+  title,
+  items,
+  empty,
+  total,
+}: {
+  title: string;
+  items: Recent[];
+  empty?: string;
+  total?: number;
+}) {
+  const page = usePages(items, title, HOME_ROWS);
   return (
     <section className="flex flex-col gap-1" aria-label={title}>
       <SectionTitle>{title}</SectionTitle>
       {items.length === 0 && empty && <p className="m-0 text-[12.5px] text-muted">{empty}</p>}
       <ul className="m-0 flex list-none flex-col p-0">
-        {items.map((r) => (
+        {page.items.map((r) => (
           <li key={r.key}>
             <Link
               to="/documents/$key"
@@ -590,6 +627,7 @@ function RecentList({ title, items, empty }: { title: string; items: Recent[]; e
           </li>
         ))}
       </ul>
+      <HomeRest controls={page.controls} shown={items.length} total={total} />
     </section>
   );
 }
@@ -1071,7 +1109,9 @@ function BranchTree({ view, current, onPick }: { view: SpaceView; current?: stri
       <ErrorNote error={rows.error || full.error} />
       {(rows.isPending || full.isFetching) && <Loading />}
       <Pages page={page} more={!!rows.data?.more} change={go} busy={rows.isFetching} />
-      {rows.data && !rows.data.pages.length && <p role="status">{t("scale.empty")}</p>}
+      {rows.data && !rows.data.pages.length && (
+        <p role="status">{word.trim() ? t("scale.empty") : t("knowledge.main.tree.empty")}</p>
+      )}
       {rows.data?.pages.map((p) => (
         <div key={p.key} className="flex min-w-0 items-center gap-1">
           <Link
@@ -1494,7 +1534,9 @@ export function SpacePage({ spaceKey, q, onSearch }: { spaceKey: string; q?: str
             />
           </label>
           <ErrorNote error={found.error} />
-          {debounced.length >= 2 && found.data && <SearchResults hits={found.data.items} text={debounced} />}
+          {debounced.length >= 2 && found.data && (
+            <SearchResults hits={found.data.items} more={found.data.more} text={debounced} />
+          )}
         </div>
         {debounced.length < 2 && v && (
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-8">
@@ -1583,39 +1625,42 @@ function highlight(title: string, text: string): ReactNode {
   );
 }
 
-function SearchResults({ hits, text }: { hits: SearchHit[]; text: string }) {
+function SearchResults({ hits, more, text }: { hits: SearchHit[]; more: boolean; text: string }) {
   const t = useT();
   if (hits.length === 0) return <p className="m-0 text-muted">{t("knowledge.main.search.none", { text })}</p>;
   return (
-    <ol className="m-0 flex list-none flex-col p-0" aria-label={t("knowledge.main.search.results")}>
-      {hits.map((h) => (
-        <li key={h.key} className="border-b border-hair">
-          <Link
-            to="/documents/$key"
-            params={{ key: h.key }}
-            className="flex flex-col gap-0.5 py-2 text-fg no-underline hover:text-accent"
-          >
-            <span className="flex items-baseline gap-2">
-              <span className="font-semibold">{highlight(h.title, text)}</span>
-              <span className="font-mono text-[11px] text-muted">{h.key}</span>
-            </span>
-            {h.excerpt.length > 0 && (
-              <span className="text-[12.5px] text-muted">
-                {h.excerpt.map((s, i) =>
-                  s.hit ? (
-                    <mark key={i} className="bg-sel font-semibold text-fg">
-                      {s.t}
-                    </mark>
-                  ) : (
-                    <span key={i}>{s.t}</span>
-                  ),
-                )}
+    <>
+      <ol className="m-0 flex list-none flex-col p-0" aria-label={t("knowledge.main.search.results")}>
+        {hits.map((h) => (
+          <li key={h.key} className="border-b border-hair">
+            <Link
+              to="/documents/$key"
+              params={{ key: h.key }}
+              className="flex flex-col gap-0.5 py-2 text-fg no-underline hover:text-accent"
+            >
+              <span className="flex items-baseline gap-2">
+                <span className="font-semibold">{highlight(h.title, text)}</span>
+                <span className="font-mono text-[11px] text-muted">{h.key}</span>
               </span>
-            )}
-          </Link>
-        </li>
-      ))}
-    </ol>
+              {h.excerpt.length > 0 && (
+                <span className="text-[12.5px] text-muted">
+                  {h.excerpt.map((s, i) =>
+                    s.hit ? (
+                      <mark key={i} className="bg-sel font-semibold text-fg">
+                        {s.t}
+                      </mark>
+                    ) : (
+                      <span key={i}>{s.t}</span>
+                    ),
+                  )}
+                </span>
+              )}
+            </Link>
+          </li>
+        ))}
+      </ol>
+      {more && <p className="m-0 text-[12.5px] text-muted">{t("knowledge.main.search.cut", { count: hits.length })}</p>}
+    </>
   );
 }
 

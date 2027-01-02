@@ -165,6 +165,7 @@ export default {
   "work.dashboard.openedFrom": "Opened from",
   "work.dashboard.openedTo": "to",
   "work.dashboard.reset": "Reset",
+  "work.dashboard.reversed": "The “to” date comes before the “from” date: fix the period to see the numbers.",
   "work.dashboard.lateRequests": "Late requests",
   "work.dashboard.lateDesired": "Past the desired date",
   "work.dashboard.lateDesiredNote": "open, desired date has passed",

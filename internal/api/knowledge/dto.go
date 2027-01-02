@@ -12,6 +12,12 @@ type itemList[T any] struct {
 
 func listOf[T any](items []T) itemList[T] { return itemList[T]{items} }
 
+// searchPage sono le pagine trovate in uno spazio; more dice che ce ne sono altre oltre quelle mostrate.
+type searchPage struct {
+	Items []knowledge.SearchHit `json:"items"`
+	More  bool                  `json:"more"`
+}
+
 // audienceChoices sono i gruppi e i ruoli da scegliere come pubblico di una campagna di lettura.
 type audienceChoices struct {
 	Groups []knowledge.AudienceOption `json:"groups"`

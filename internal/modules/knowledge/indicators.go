@@ -14,6 +14,10 @@ import (
 // Indicatori della home di Knowledge: revisioni scadute, commenti aperti, campagne di
 // lettura. Si contano solo le pagine degli spazi che l'attore può leggere.
 
+// homeShown è quante righe al massimo porta ogni elenco della home: i numeri in alto si aprono su quegli elenchi, che
+// devono quindi contenere tutto ciò che i numeri contano. Il client li divide in pagine.
+const homeShown = 500
+
 // Indicators sono i numeri in alto nella home.
 type Indicators struct {
 	ReviewOverdue    int `json:"review_overdue"`    // revisioni periodiche scadute
@@ -94,7 +98,7 @@ func (s *Service) indicators(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return err
 	}
 	in.ReadingsMissing = int(missing)
-	readings, err := q.MyReadings(ctx, knowledgesql.MyReadingsParams{SpaceIds: spaceIDs, MemberID: actor.MemberID, MaxRows: 20})
+	readings, err := q.MyReadings(ctx, knowledgesql.MyReadingsParams{SpaceIds: spaceIDs, MemberID: actor.MemberID, MaxRows: homeShown})
 	if err != nil {
 		return err
 	}
@@ -102,7 +106,7 @@ func (s *Service) indicators(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		h.MyReadings = append(h.MyReadings, myReadingOf(r))
 	}
 	in.MyReadings = len(h.MyReadings)
-	progress, err := q.CampaignProgress(ctx, spaceIDs)
+	progress, err := q.CampaignProgress(ctx, knowledgesql.CampaignProgressParams{SpaceIds: spaceIDs, MaxRows: homeShown})
 	if err != nil {
 		return err
 	}
@@ -119,7 +123,7 @@ func myReadingOf(r knowledgesql.MyReadingsRow) MyReading {
 
 // openThreads elenca le discussioni aperte più recenti, con citazione ed estratto accorciati.
 func openThreads(ctx context.Context, q *knowledgesql.Queries, spaceIDs []string) ([]OpenThread, error) {
-	rows, err := q.OpenThreads(ctx, spaceIDs)
+	rows, err := q.OpenThreads(ctx, knowledgesql.OpenThreadsParams{SpaceIds: spaceIDs, MaxRows: homeShown})
 	if err != nil {
 		return nil, err
 	}

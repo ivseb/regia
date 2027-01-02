@@ -188,6 +188,11 @@ func TestContinuity(t *testing.T) {
 	if n := len(cList(view.do("GET", base+"/overview?code=rto_over_required", nil, http.StatusOK)["issues"])); n != 1 {
 		t.Fatalf("filtro per codice: %d", n)
 	}
+	// Con un filtro si accorcia l'elenco; il riepilogo resta di tutta l'organizzazione, tutto intero.
+	all, narrowed := view.do("GET", base+"/overview", nil, http.StatusOK), view.do("GET", base+"/overview?code=rto_over_required", nil, http.StatusOK)
+	if jsonString(all["summary"]) != jsonString(narrowed["summary"]) || len(cList(all["issues"])) < 2 {
+		t.Fatalf("riepilogo con il filtro %s, senza %s", jsonString(narrowed["summary"]), jsonString(all["summary"]))
+	}
 	app := view.do("GET", base+"/applications/"+key("HB"), nil, http.StatusOK)
 	req := cObj(app["required"])
 	if req["rto"].(float64) != 60 || cObj(req["source"])["key"] != biaKey || app["critical_required"] != true || len(cList(app["dependencies"])) != 2 {

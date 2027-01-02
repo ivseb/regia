@@ -76,8 +76,13 @@ left join kb_pages k on k.tenant_id = e.tenant_id and k.element_id = e.id
 left join members m on m.tenant_id = e.tenant_id and m.id = e.updated_by
 where e.space_id = any($1::uuid[]) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
   and k.controlled and k.next_review <= current_date + 30
-order by k.next_review limit 10
+order by k.next_review limit $2
 `
+
+type HomeReviewDueParams struct {
+	SpaceIds []string
+	MaxRows  int64
+}
 
 type HomeReviewDueRow struct {
 	Key           string
@@ -91,8 +96,8 @@ type HomeReviewDueRow struct {
 	UpdatedBy     string
 }
 
-func (q *Queries) HomeReviewDue(ctx context.Context, spaceIds []string) ([]HomeReviewDueRow, error) {
-	rows, err := q.db.Query(ctx, homeReviewDue, spaceIds)
+func (q *Queries) HomeReviewDue(ctx context.Context, arg HomeReviewDueParams) ([]HomeReviewDueRow, error) {
+	rows, err := q.db.Query(ctx, homeReviewDue, arg.SpaceIds, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
@@ -134,12 +139,13 @@ where e.space_id = any($1::uuid[]) and e.deleted_at is null and (e.confidential_
   and o.category = 'in_progress' and exists (select 1 from role_assignments sh
 	join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key in ('doc_reviewer', 'doc_approver')
 	where sh.element_id = e.id and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $2::uuid))
-order by e.updated_at desc limit 10
+order by e.updated_at desc limit $3
 `
 
 type HomeToReviewParams struct {
 	SpaceIds []string
 	MemberID string
+	MaxRows  int64
 }
 
 type HomeToReviewRow struct {
@@ -155,7 +161,7 @@ type HomeToReviewRow struct {
 }
 
 func (q *Queries) HomeToReview(ctx context.Context, arg HomeToReviewParams) ([]HomeToReviewRow, error) {
-	rows, err := q.db.Query(ctx, homeToReview, arg.SpaceIds, arg.MemberID)
+	rows, err := q.db.Query(ctx, homeToReview, arg.SpaceIds, arg.MemberID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}

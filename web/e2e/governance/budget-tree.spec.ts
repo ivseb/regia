@@ -334,6 +334,13 @@ test("chi governa il portafoglio legge il budget delle aree e da lì arriva alle
   await area.getByRole("link", { name: s.area.name }).click();
   await expect(page.locator("#cabina-origine")).toContainText(`Quanto resta a ${s.area.name}`);
   await expect(page.getByTestId("budget-aree")).toHaveCount(0);
+  // La scorecard si apre sull'area e sul periodo che si stanno leggendo.
+  const more = page.getByTestId("portafoglio-altro");
+  await more.locator("summary").click();
+  await more.getByRole("link", { name: /^Scorecard/ }).click();
+  await expect(page).toHaveURL(/view=scorecard/);
+  await expect(page).toHaveURL(/unit=/);
+  await expect(page).toHaveURL(/period=/);
 
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/control-room");

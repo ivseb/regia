@@ -17,6 +17,7 @@ func itemsOf[T any](items []T) itemsResponse[T] { return itemsResponse[T]{Items:
 // per permesso e vede solo gli incidenti in cui è coinvolto.
 type incidentListResponse struct {
 	Items   []risk.IncidentItem `json:"items"`
+	More    bool                `json:"more"` // ce ne sono altri, più vecchi di quelli dati
 	Partial bool                `json:"partial"`
 }
 

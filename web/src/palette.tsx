@@ -24,6 +24,7 @@ import { configEntries, entryHref, searchEntries, workEntries } from "./configHu
 
 import { ALL_TYPES, paletteQuery, useRelatedResults, useSearchTypes } from "./globalSearch";
 import { useDebounced } from "./lib/useDebounced";
+import { inGroupOrder } from "./lib/groupOrder";
 import { asksFirst, needsConfirm } from "./lib/transitions";
 import { useStateName } from "./lib/stateLabels";
 import { StepEffects } from "./components/StepEffects";
@@ -238,7 +239,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
   // Le voci dell'indice «Configurazione» con i loro sinonimi (configHub/configIndex.ts): «renovate» trova le regole delle vulnerabilità.
   const configIndex = useMemo(() => [...configEntries(me), ...workEntries(me)], [me]);
 
-  const items = useMemo<Item[]>(() => {
+  const built = useMemo<Item[]>(() => {
     const q = text.trim().toLowerCase();
     const match = (...xs: (string | undefined)[]) => !q || xs.some((x) => x && x.toLowerCase().includes(q));
     const out: Item[] = [];
@@ -330,7 +331,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
         group: t("palette.group.actions"),
         label: t("palette.act.newChange"),
         detail: t("palette.act.opensForm"),
-        run: () => go("/change/calendar", { nuovo: "1" }),
+        run: () => go("/change/calendar", { create: "1" }),
       });
     }
     // «Nuovo progetto»: fuori dal menu, resta qui e nella testata dei progetti.
@@ -637,19 +638,6 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
     only,
   ]);
 
-  const enabled = items.filter((i) => !i.disabled);
-  const cur = enabled.length ? enabled[Math.min(active, enabled.length - 1)] : undefined;
-  useEffect(() => {
-    setActive(0);
-    setActIdx(0);
-  }, [text]);
-  useEffect(() => setActIdx(0), [cur?.id]);
-  useEffect(() => {
-    if (cur) list.current?.querySelector(`[data-id="${CSS.escape(cur.id)}"]`)?.scrollIntoView({ block: "nearest" });
-  }, [cur]);
-
-  const acts = (it: Item): Act[] => [{ id: "open", label: t("keyboard.act.open"), run: it.run }, ...(it.more ?? [])];
-
   const groups = [
     t("palette.group.actions"),
     t("keyboard.group.commands"),
@@ -668,6 +656,21 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
     t("palette.group.pages"),
     t("keyboard.group.config"),
   ];
+  // Le frecce seguono l'elenco come si legge, un gruppo dopo l'altro.
+  const items = inGroupOrder(built, groups);
+  const enabled = items.filter((i) => !i.disabled);
+  const cur = enabled.length ? enabled[Math.min(active, enabled.length - 1)] : undefined;
+  useEffect(() => {
+    setActive(0);
+    setActIdx(0);
+  }, [text]);
+  useEffect(() => setActIdx(0), [cur?.id]);
+  useEffect(() => {
+    if (cur) list.current?.querySelector(`[data-id="${CSS.escape(cur.id)}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [cur]);
+
+  const acts = (it: Item): Act[] => [{ id: "open", label: t("keyboard.act.open"), run: it.run }, ...(it.more ?? [])];
+
   const loading =
     (related.loading || found.isFetching || people.isFetching || units.isFetching) && text.trim().length >= 2;
 

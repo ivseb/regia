@@ -133,6 +133,7 @@ export default {
     "Incidents the DPO has flagged as personal data breaches. Notifying the supervisory authority is due without undue delay and, where feasible, within {hours} hours of becoming aware of it: here the count starts at detection.",
   "governance.privacy.breach.legalNote":
     "Reference: GDPR Art. 33, notification to the supervisory authority within 72 hours of becoming aware of the breach.",
+  "governance.privacy.breach.noOthers": "There are no other incidents.",
   "governance.privacy.breach.showAll": "Show the other incidents too",
   "governance.privacy.breach.empty":
     "No breach flagged. Incidents that touch personal data appear below, under To assess, until you decide whether they are a breach.",

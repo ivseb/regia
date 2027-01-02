@@ -2,6 +2,14 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 2 gennaio 2027 · Ordinare e filtrare funziona ovunque
+
+**Ogni intestazione che si preme ordina davvero**, anche «Scadenza» e i campi aggiunti da voi. Le righe senza valore stanno in fondo e la pagina successiva non ripete niente. Dove ordinare non ha senso l'intestazione non si preme.
+
+**I filtri valgono su tutto, non solo sulle righe già sullo schermo.** Board, backlog, progetti, persone, scadenze e vulnerabilità cercano nell'intero elenco, e il numero in alto è quello vero. Molti filtri restano nell'indirizzo: se torni indietro o mandi il link, li ritrovi.
+
+**Se non c'è niente, si capisce perché.** La pagina dice che sono i filtri e li toglie con un pulsante. Se una ricerca scritta a mano non va bene, il messaggio lo spiega in parole semplici e si torna all'elenco. Leggi [Primo sguardo a Regia](guide/01-first-look.md).
+
 ## 1 gennaio 2027 · Il governo dei progetti in una pagina
 
 Chi coordina tutti i progetti ha una pagina sua, **Governo dei progetti**: quali guardare e perché, chi aspetta chi, dove il processo non è stato seguito e quanto ci mettono i team a rispondere.

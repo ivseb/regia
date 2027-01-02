@@ -49,36 +49,42 @@ func prefixQuery(q string) string {
 	return strings.Join(parts, " & ")
 }
 
-// Search cerca nelle pagine dello spazio (titolo e testo).
-func (s *Service) Search(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceKey, query string) ([]SearchHit, error) {
+// searchShown è quante pagine mostra una ricerca, dalla più pertinente.
+const searchShown = 50
+
+// Search cerca nelle pagine dello spazio (titolo e testo). more dice che ce ne sono altre oltre quelle restituite.
+func (s *Service) Search(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceKey, query string) (hits []SearchHit, more bool, err error) {
 	sp, err := s.readableSpace(ctx, tx, actor, spaceKey)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	out := []SearchHit{}
 	query = strings.TrimSpace(query)
 	prefix := prefixQuery(query)
 	if len([]rune(query)) < 2 || prefix == "" {
-		return out, nil
+		return out, false, nil
 	}
 	q := knowledgesql.New(tx)
 	typeID, err := q.PageTypeID(ctx, TypePage)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	ids, err := q.MatchPageIDs(ctx, knowledgesql.MatchPageIDsParams{Query: query, Prefix: prefix, TypeID: typeID, SpaceID: sp.ID})
 	if err != nil || len(ids) == 0 {
-		return out, err
+		return out, false, err
 	}
 	opts := "StartSel=" + hlStart + ", StopSel=" + hlStop + ", MaxWords=28, MinWords=10, MaxFragments=2, FragmentDelimiter=" + " … "
-	rows, err := q.SearchPages(ctx, knowledgesql.SearchPagesParams{Ids: ids, Prefix: prefix, Options: opts, Query: query})
+	rows, err := q.SearchPages(ctx, knowledgesql.SearchPagesParams{Ids: ids, Prefix: prefix, Options: opts, Query: query, MaxRows: searchShown + 1})
 	if err != nil {
-		return nil, err
+		return nil, false, err
+	}
+	if more = len(rows) > searchShown; more {
+		rows = rows[:searchShown]
 	}
 	for _, r := range rows {
 		out = append(out, SearchHit{Key: r.Key, Title: r.Title, State: r.State, Excerpt: segments(r.Excerpt), UpdatedAt: r.UpdatedAt})
 	}
-	return out, nil
+	return out, more, nil
 }
 
 // segments divide l'estratto di ts_headline nei pezzi evidenziati e no.

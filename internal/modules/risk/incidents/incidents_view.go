@@ -146,29 +146,35 @@ type IncidentItem struct {
 	Impacted      []string   `json:"impacted"`
 }
 
-// Incidents elenca gli incidenti (element.read); open = solo quelli non chiusi.
-func (s *Service) Incidents(ctx context.Context, tx pgx.Tx, actor engine.Actor, q string, open, major bool) ([]IncidentItem, error) {
+// incidentsShown è quanti incidenti dà al massimo l'elenco, dai più recenti.
+const incidentsShown = 500
+
+// Incidents elenca gli incidenti (element.read); open = solo quelli non chiusi. more dice che ce ne sono altri, più vecchi.
+func (s *Service) Incidents(ctx context.Context, tx pgx.Tx, actor engine.Actor, q string, open, major bool) (out []IncidentItem, more bool, err error) {
 	if err := core.RequireRead(actor); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	rows, err := incidentsql.New(tx).ListIncidents(ctx, incidentsql.ListIncidentsParams{Q: strings.TrimSpace(q), OpenOnly: open, MajorOnly: major,
-		SeesAll: core.SeesAll(actor, core.IncidentType), Member: OptionalMember(actor.MemberID)})
+		SeesAll: core.SeesAll(actor, core.IncidentType), Member: OptionalMember(actor.MemberID), MaxRows: incidentsShown + 1})
 	if err != nil {
-		return nil, err
+		return nil, false, err
+	}
+	if more = len(rows) > incidentsShown; more {
+		rows = rows[:incidentsShown]
 	}
 	list := make([]*incidentRow, 0, len(rows))
 	for _, rec := range rows {
 		r, err := incidentRecord(rec).row()
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		list = append(list, r)
 	}
 	notices, err := s.OpenNotifications(ctx, tx)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	out := []IncidentItem{}
+	out = []IncidentItem{}
 	for _, r := range list {
 		it := IncidentItem{ID: r.ID, Key: r.Key, Title: r.Title, Phase: r.Phase, PhaseCategory: r.PhaseCat, DetectedAt: r.DetectedAt, ResolvedAt: r.ResolvedAt, Major: r.Major,
 			Outcomes: []string{}, Impacted: []string{}}
@@ -189,14 +195,14 @@ func (s *Service) Incidents(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 		imp, err := core.TargetsOf(ctx, tx, core.RelImpacts, r.ID, true)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		for _, x := range imp {
 			it.Impacted = append(it.Impacted, x.Title)
 		}
 		out = append(out, it)
 	}
-	return out, nil
+	return out, more, nil
 }
 
 // PreviewScheme valida uno schema (anche non salvato) e, se c'è un incidente, ne mostra

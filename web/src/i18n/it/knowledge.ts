@@ -171,6 +171,7 @@ export default {
   "knowledge.send.done":
     "Inviato in revisione a {who}. Riceveranno la notifica; qui sotto vedi chi deve ancora firmare.",
   "knowledge.send.chiApprova": "chi approva i documenti controllati",
+  "knowledge.main.home.cut": "In elenco i primi {shown} di {total}.",
   "knowledge.main.home.reviewDue": "Revisioni periodiche in scadenza",
   "knowledge.main.home.recent": "Pagine recenti",
   "knowledge.main.ind.label": "Indicatori",
@@ -237,6 +238,7 @@ export default {
   "knowledge.main.space.noItems": "Nessun elemento.",
   "knowledge.main.space.start": "Comincia con «{create}».",
   "knowledge.main.space.recent": "Modificate di recente",
+  "knowledge.main.search.cut": "Qui le prime {count} pagine. Aggiungi una parola per trovare le altre.",
   "knowledge.main.search.none": "Nessuna pagina contiene «{text}».",
   "knowledge.main.search.results": "Risultati della ricerca",
   "knowledge.main.settings.path": "documenti / {space} / impostazioni",

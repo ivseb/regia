@@ -555,6 +555,7 @@ function BreachesTab({ canWrite }: { canWrite: boolean }) {
       <Check checked={all} onChange={setAll}>
         {t("governance.privacy.breach.showAll")}
       </Check>
+      {all && q.data && others.length === 0 && <Empty>{t("governance.privacy.breach.noOthers")}</Empty>}
       {all && others.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-4 p-0" aria-label={t("privacy.page.others_m")}>
           {others.map(row)}

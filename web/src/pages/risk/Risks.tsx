@@ -35,6 +35,8 @@ import {
   hasPerm,
   type HeatArrow,
 } from "../../components/riskUi";
+import { useAddressText } from "../../lib/useAddressText";
+import { matrixOf, risksInCell, risksShown } from "./matrixRisks";
 import { useTypeNames } from "../../api/typesApi";
 import { tr, type Key } from "../../i18n/core";
 import { Trans } from "../../i18n/Trans";
@@ -152,12 +154,9 @@ function DashboardTab() {
   if (dash.error) return <ErrorNote error={dash.error} />;
   if (!d) return <Loading className="text-muted" />;
   // Rischi della cella scelta (secondo la vista inerente o residua) e frecce inerente → residuo.
-  const inCell = cell
-    ? (reg.data?.items ?? []).filter((r) => {
-        const s = mode === "residual" ? r.residual : r.inherent;
-        return s?.likelihood === cell.likelihood && s?.impact === cell.impact;
-      })
-    : [];
+  const inCell = cell && d.heatmap ? risksInCell(reg.data?.items ?? [], d.heatmap.matrix, mode, cell) : [];
+  const shown = risksShown(d.heatmap?.[mode] ?? []);
+  const outside = d.heatmap ? d.open_risks - shown : 0;
   const arrows: HeatArrow[] = inCell
     .filter(
       (r) =>
@@ -208,7 +207,7 @@ function DashboardTab() {
                 </span>
               }
             >
-              {tr("governance.risks.heatmap_open_risks", { count: d.open_risks })}
+              {tr("governance.risks.heatmap_open_risks", { count: d.heatmap ? shown : d.open_risks })}
             </SectionTitle>
             {d.heatmap ? (
               <Heatmap
@@ -225,6 +224,14 @@ function DashboardTab() {
               />
             ) : (
               <p className="m-0 text-muted">{tr("governance.risks.no_matrix_configured")}</p>
+            )}
+            {outside > 0 && (
+              <p className="m-0 text-[12.5px] text-muted">
+                {tr("governance.risks.outside_heatmap", { count: outside })}{" "}
+                <Link to="/risks" search={{ tab: "risks" }} className="text-accent underline">
+                  {tr("governance.risks.open_register")}
+                </Link>
+              </p>
             )}
             {cell && (
               <div
@@ -603,7 +610,7 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
               <span className="label">{tr("governance.risks.livello")}</span>
               <Select className="field" value={f.level ?? ""} onChange={(e) => set("level", e.target.value)}>
                 <option value="">{tr("governance.risks.tutti")}</option>
-                {r?.matrix?.bands.map((b) => (
+                {r?.bands.map((b) => (
                   <option key={b.key} value={b.key}>
                     {b.name}
                   </option>
@@ -707,11 +714,11 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
                     </span>
                   </td>
                   <td data-l={tr("governance.riskdetail.inerente")} className="px-3 py-1.5">
-                    <ScoreBadge score={it.inherent} matrix={r.matrix ?? undefined} compact />
+                    <ScoreBadge score={it.inherent} matrix={matrixOf(r, it)} compact />
                   </td>
                   <td data-l={tr("governance.riskdetail.residuo")} className="px-3 py-1.5">
                     {it.residual ? (
-                      <ScoreBadge score={it.residual} matrix={r.matrix ?? undefined} />
+                      <ScoreBadge score={it.residual} matrix={matrixOf(r, it)} />
                     ) : (
                       <span className="text-muted">{tr("testing.qa.resPending")}</span>
                     )}
@@ -973,8 +980,10 @@ function NewRisk({ onDone, admin, forKey }: { onDone: () => void; admin: boolean
 
 function ProvidersTab({ canEdit }: { canEdit: boolean }) {
   const norme = useRegulations();
-  const [search, setSearch] = useState("");
-  const [critical, setCritical] = useState(false);
+  const [s, setQuery] = useRisksSearch();
+  const search = s.search ?? "";
+  const critical = !!s.critical;
+  const [text, setText] = useAddressText(search, (v) => setQuery({ search: v || undefined }));
   const provs = useQuery({
     queryKey: ["risk", "providers", search, critical],
     queryFn: () => riskApi.providers(search, critical),
@@ -994,13 +1003,17 @@ function ProvidersTab({ canEdit }: { canEdit: boolean }) {
           <span className="label">{tr("governance.risks.cerca")}</span>
           <input
             className="field"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
             placeholder={tr("governance.risks.name_company_name_or_lei")}
           />
         </label>
         <label className="flex items-center gap-2 pb-2 text-[13px]">
-          <input type="checkbox" checked={critical} onChange={(e) => setCritical(e.target.checked)} />
+          <input
+            type="checkbox"
+            checked={critical}
+            onChange={(e) => setQuery({ critical: e.target.checked || undefined })}
+          />
           {tr("governance.risks.only_critical")}
         </label>
         {canEdit && (
@@ -1028,7 +1041,7 @@ function ProvidersTab({ canEdit }: { canEdit: boolean }) {
               {provs.data.items.length === 0 && (
                 <tr>
                   <td colSpan={6} className="py-3 text-muted">
-                    {tr("governance.risks.no_supplier")}
+                    {tr(search || critical ? "scale.empty" : "governance.risks.no_supplier")}
                   </td>
                 </tr>
               )}
@@ -1273,10 +1286,9 @@ function IncidentsTab({ canReport, manage }: { canReport: boolean; manage: boole
   const open = !s.all;
   const major = !!s.severe;
   const search = s.search ?? "";
-  const [text, setText] = useState(search);
+  const [text, setText] = useAddressText(search, (v) => setQuery({ search: v || undefined }));
   const setOpen = (v: boolean) => setQuery({ all: v ? undefined : true });
   const setMajor = (v: boolean) => setQuery({ severe: v || undefined });
-  const setSearch = (v: string) => setQuery({ search: v || undefined });
   const list = useQuery({
     queryKey: ["risk", "incidents", open, major, search],
     queryFn: () => riskApi.incidents({ open, severe: major, q: search }),
@@ -1305,14 +1317,7 @@ function IncidentsTab({ canReport, manage }: { canReport: boolean; manage: boole
         {!nothing && (
           <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
             <span className="label">{tr("governance.risks.cerca")}</span>
-            <input
-              className="field"
-              value={text}
-              onChange={(e) => {
-                setText(e.target.value);
-                setSearch(e.target.value);
-              }}
-            />
+            <input className="field" value={text} onChange={(e) => setText(e.target.value)} />
           </label>
         )}
         <label className="flex items-center gap-2 pb-2 text-[13px]">
@@ -1355,7 +1360,23 @@ function IncidentsTab({ canReport, manage }: { canReport: boolean; manage: boole
           {tr("reads.incidents.partial")}
         </p>
       )}
-      {list.data && <IncidentRows items={list.data.items} empty={tr("governance.risks.no_incident")} />}
+      {list.data?.more && (
+        <p role="status" className="m-0 text-[12.5px] text-muted">
+          {tr("governance.risks.incidents_cut", { count: list.data.items.length })}
+        </p>
+      )}
+      {list.data && (
+        <IncidentRows
+          items={list.data.items}
+          empty={tr(
+            search || major
+              ? "scale.empty"
+              : open
+                ? "governance.risks.no_open_incident"
+                : "governance.risks.no_incident",
+          )}
+        />
+      )}
     </>
   );
 }

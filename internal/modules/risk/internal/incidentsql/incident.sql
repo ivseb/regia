@@ -36,7 +36,7 @@ left join members m on m.tenant_id = x.tenant_id and m.id = x.postmortem_by
 where (sqlc.arg(q)::text = '' or e.title ilike '%' || sqlc.arg(q)::text || '%' or (e.ref) ilike sqlc.arg(q)::text)
   and (not sqlc.arg(open_only)::bool or coalesce(o.category, '') not in ('done', 'cancelled')) and (not sqlc.arg(major_only)::bool or x.is_major)
   and (sqlc.arg(sees_all)::bool or element_involved(e.id, sqlc.narg(member)::uuid))
-order by x.detected_at desc limit 500;
+order by x.detected_at desc, e.id limit sqlc.arg(max_rows)::int;
 
 -- name: InsertIncident :exec
 insert into ext_incident (tenant_id, element_id, detected_at) values (app_tenant(), sqlc.arg(id), sqlc.arg(detected_at));

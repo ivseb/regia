@@ -337,9 +337,9 @@ func (s *Server) registerCSV(w http.ResponseWriter, r *http.Request, p *auth.Pri
 func (s *Server) listIncidents(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		items, err := s.Risk.Incidents(r.Context(), tx, shared.ActorOf(r, p), q.Get("q"), q.Get("open") == "true", q.Get("severe") == "true")
+		items, more, err := s.Risk.Incidents(r.Context(), tx, shared.ActorOf(r, p), q.Get("q"), q.Get("open") == "true", q.Get("severe") == "true")
 		// partial: senza la lettura degli incidenti l'elenco ha solo quelli in cui la persona è coinvolta.
-		return incidentListResponse{Items: items, Partial: !engine.CanReadType(shared.ActorOf(r, p), risk.IncidentType)}, err
+		return incidentListResponse{Items: items, More: more, Partial: !engine.CanReadType(shared.ActorOf(r, p), risk.IncidentType)}, err
 	})
 }
 

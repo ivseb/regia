@@ -45,6 +45,7 @@ import type { CondCount } from "../../api/configHubApi";
 import type { FactInfo } from "../../api";
 import { GrcTabs, subTabActive, subTabClass } from "../../components/portfolio-ui";
 import { RequirementControlActions } from "./ComplianceSections";
+import { coverageShown } from "./coverageTree";
 
 export type ComplianceTab =
   "overview" | "regulations" | "applications" | "controls" | "mapping" | "evidence" | "catalogs" | "rules";
@@ -595,10 +596,7 @@ function FrameworkTree({ fwKey, open }: { fwKey: string; open?: string }) {
     }
     return n;
   };
-  const shown = c.items.filter(
-    (it) =>
-      !filter || !it.assessable || it.status === "no_control" || it.status === "no_evidence" || it.status === "partial",
-  );
+  const shown = coverageShown(c.items, !!filter);
   return (
     <section className="flex flex-col gap-2">
       {c.framework && (
@@ -638,6 +636,11 @@ function FrameworkTree({ fwKey, open }: { fwKey: string; open?: string }) {
         />
         {tr("governance.compliance.only_requirements_to_fix")}
       </label>
+      {!!filter && shown.length === 0 && (
+        <p role="status" className="m-0 text-muted">
+          {tr("governance.compliance.nothing_to_fix")}
+        </p>
+      )}
       <ul className="m-0 flex list-none flex-col p-0" aria-label={tr("governance.compliance.catalog_entries")}>
         {shown.map((it) => {
           const isOpen = expanded === it.id;

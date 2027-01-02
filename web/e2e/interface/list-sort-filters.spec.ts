@@ -114,8 +114,8 @@ test("i chip: valori scritti a mano, scelte che hanno senso, due etichette insie
   await panel.getByRole("button", { name: "Fatto" }).click();
   await expect(table(page)).toBeVisible();
 
+  await expect.poll(async () => (await keys(page)).length).toBeGreaterThan(0);
   const before = await keys(page);
-  expect(before.length).toBeGreaterThan(0);
   await page.getByRole("button", { name: "Copia il link" }).click();
   const link = await page.evaluate(() => navigator.clipboard.readText());
   expect(link).toContain("2020-01-01");

@@ -20,4 +20,4 @@ join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 where e.id = any(sqlc.arg(ids)::uuid[]) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 order by ts_rank(e.search, websearch_to_tsquery('simple', unaccent(sqlc.arg(query)::text)) || to_tsquery('simple', unaccent(sqlc.arg(prefix)::text))) desc, e.updated_at desc
-limit 50;
+limit sqlc.arg(max_rows);

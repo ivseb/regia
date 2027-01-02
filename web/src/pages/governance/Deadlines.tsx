@@ -2,8 +2,8 @@
 // con i filtri per tipo, stato, organo e finestra di giorni; raggruppata per mese. Rinnova, revoca e segna
 // la tappa da qui; su telefono le righe sono schede.
 import { useMemo, useState } from "react";
-import { Link } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Select } from "../../components/select";
 import { PageHeader } from "../../shell";
 import { GrcTabs } from "../../components/portfolio-ui";
@@ -11,6 +11,7 @@ import { EmptyState } from "../../components/emptyState";
 import { ErrorNote, Loading } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { fmtDate } from "../../i18n/format";
+import { validateDeadlinesSearch, type DeadlinesSearch } from "../../routeSearch";
 import { waiversApi, type DeadlineItem, type DeadlineKind } from "../../api/waiversApi";
 
 const KINDS: DeadlineKind[] = [
@@ -33,14 +34,18 @@ const monthOf = (iso: string) => iso.slice(0, 7);
 
 export function ScadenzePage() {
   const t = useT();
-  const [kind, setKind] = useState("");
-  const [status, setStatus] = useState("");
-  const [body, setBody] = useState("");
-  const [within, setWithin] = useState(0);
+  // I filtri stanno nell'indirizzo: aperta una scadenza, «indietro» ritrova l'elenco com'era.
+  const search = validateDeadlinesSearch(useSearch({ strict: false }));
+  const { kind = "", status = "", body = "", within = 0 } = search;
+  const navigate = useNavigate();
+  const set = (part: DeadlinesSearch) =>
+    void navigate({ to: "/deadlines", search: { ...search, ...part }, replace: true, resetScroll: false });
   const q = useQuery({
-    queryKey: ["deadlines", kind, status, body, within],
-    queryFn: () => waiversApi.deadlines({ kind, status, body, within }),
+    queryKey: ["deadlines", search],
+    queryFn: () => waiversApi.deadlines(search),
+    placeholderData: keepPreviousData,
   });
+  const bodies = q.data?.bodies ?? [];
   const items = q.data?.items ?? [];
   const nothing = !!q.data && items.length === 0 && !kind && !status && !body && !within;
   const groups = useMemo(() => {
@@ -69,7 +74,7 @@ export function ScadenzePage() {
               <Select
                 className="field"
                 value={kind}
-                onChange={(e) => setKind(e.target.value)}
+                onChange={(e) => set({ kind: e.target.value || undefined })}
                 data-testid="scadenze-tipo"
               >
                 <option value="">{t("waivers.scadenze.f.all")}</option>
@@ -86,7 +91,7 @@ export function ScadenzePage() {
               <Select
                 className="field"
                 value={status}
-                onChange={(e) => setStatus(e.target.value)}
+                onChange={(e) => set({ status: e.target.value || undefined })}
                 data-testid="scadenze-stato"
               >
                 <option value="">{t("waivers.scadenze.f.all")}</option>
@@ -102,7 +107,7 @@ export function ScadenzePage() {
               <Select
                 className="field"
                 value={String(within)}
-                onChange={(e) => setWithin(Number(e.target.value))}
+                onChange={(e) => set({ within: Number(e.target.value) || undefined })}
                 data-testid="scadenze-entro"
               >
                 <option value="0">{t("waivers.scadenze.f.anyTime")}</option>
@@ -113,16 +118,28 @@ export function ScadenzePage() {
                 ))}
               </Select>
             </label>
-            <label className="flex min-w-0 flex-col gap-1">
-              <span className="label">{t("waivers.scadenze.f.body")}</span>
-              <input
-                className="field"
-                value={body}
-                placeholder={t("waivers.scadenze.f.bodyHint")}
-                onChange={(e) => setBody(e.target.value)}
-                data-testid="scadenze-organo"
-              />
-            </label>
+            {(bodies.length > 0 || body) && (
+              <label className="flex min-w-0 flex-col gap-1">
+                <span className="label">{t("waivers.scadenze.f.body")}</span>
+                <Select
+                  className="field"
+                  value={body}
+                  onChange={(e) => set({ body: e.target.value || undefined })}
+                  data-testid="scadenze-organo"
+                >
+                  <option value="">{t("waivers.scadenze.f.all")}</option>
+                  {bodies.map((b) => (
+                    <option key={b.value} value={b.value}>
+                      {b.name}
+                    </option>
+                  ))}
+                  {/* Un organo scelto che non ha più scadenze resta in elenco, così si vede che cosa filtra. */}
+                  {q.data && body && !bodies.some((b) => b.value === body) && (
+                    <option value={body}>{t("waivers.scadenze.f.bodyGone")}</option>
+                  )}
+                </Select>
+              </label>
+            )}
           </div>
         )}
         <ErrorNote error={q.error} />

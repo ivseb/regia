@@ -14,6 +14,7 @@ import { reportApi, type Dashboard as Dash, type DashFilter, type Num, type Pane
 import { ConsumptionBar, money, pct } from "../../components/finance-ui";
 import { Rag, RagMark } from "../demand/StatusReports";
 import { useDropBadSearch } from "../../lib/badSearch";
+import { reversedPeriod, withoutGone } from "./dashboardPeriod";
 import { useT } from "../../i18n/react";
 import { Trans } from "../../i18n/Trans";
 import { fmtNumber } from "../../i18n/format";
@@ -28,14 +29,16 @@ import { phaseTint } from "../../lib/tints";
 export function Dashboard({ filter }: { filter: DashFilter }) {
   const t = useT();
   const navigate = useNavigate();
+  const reversed = reversedPeriod(filter);
   const dash = useQuery({
     queryKey: ["dashboard", filter],
     queryFn: () => reportApi.dashboard(filter),
     placeholderData: (p) => p,
+    enabled: !reversed,
   });
   const layout = useQuery({ queryKey: ["dashboard-layout"], queryFn: reportApi.layout });
-  useDropBadSearch(dash.error, !!(filter.unit || filter.driver || filter.from || filter.to), () =>
-    navigate({ to: "/dashboard", search: {}, replace: true }),
+  useDropBadSearch(dash.error, !!(filter.unit || filter.driver), () =>
+    navigate({ to: "/dashboard", search: withoutGone(filter), replace: true }),
   );
   const [editing, setEditing] = useState(false);
   const setFilter = (f: DashFilter) => navigate({ to: "/dashboard", search: { ...filter, ...f } });
@@ -66,10 +69,10 @@ export function Dashboard({ filter }: { filter: DashFilter }) {
         {!none && <Filters filter={filter} data={d} onChange={setFilter} />}
         {editing && layout.data && <PanelEditor panels={layout.data.panels} onDone={() => setEditing(false)} />}
         <ErrorNote error={dash.error ?? layout.error} />
-        {!d && dash.isPending && <p className="m-0 text-muted">{t("work.dashboard.calculating")}</p>}
+        {!d && dash.isLoading && <p className="m-0 text-muted">{t("work.dashboard.calculating")}</p>}
         {d && (
           <>
-            {none ? (
+            {reversed ? null : none ? (
               <EmptyState title={t("work.dashboard.noRequestsTitle")} text={t("work.dashboard.noRequestsText")} />
             ) : (
               <Headline d={d} />
@@ -77,12 +80,12 @@ export function Dashboard({ filter }: { filter: DashFilter }) {
             <MyBudget />
             <OutOfThreshold />
             <div className={`grid grid-cols-1 gap-x-10 gap-y-9 lg:grid-cols-2 ${dash.isFetching ? "opacity-70" : ""}`}>
-              {panels.map((p) => (
+              {(reversed ? [] : panels).map((p) => (
                 <Panel key={p.key} k={p.key} d={d} />
               ))}
             </div>
             {!none && panels.length === 0 && <p className="m-0 text-muted">{t("work.dashboard.noPanels")}</p>}
-            {!none && (
+            {!none && !reversed && (
               <p className="m-0 font-mono text-[11px] text-muted">
                 <Trans
                   k="work.dashboard.asOf"
@@ -205,6 +208,7 @@ function Filters({ filter, data, onChange }: { filter: DashFilter; data?: Dash; 
   const t = useT();
   const drivers = useDrivers();
   const any = !!(filter.unit || filter.driver || filter.from || filter.to);
+  const reversed = reversedPeriod(filter);
   return (
     <form
       className="flex flex-wrap items-end gap-3"
@@ -247,6 +251,8 @@ function Filters({ filter, data, onChange }: { filter: DashFilter; data?: Dash; 
           type="date"
           className="field py-1.5"
           value={filter.from ?? ""}
+          max={filter.to}
+          aria-invalid={reversed || undefined}
           onChange={(e) => onChange({ from: e.target.value || undefined })}
         />
       </label>
@@ -256,6 +262,8 @@ function Filters({ filter, data, onChange }: { filter: DashFilter; data?: Dash; 
           type="date"
           className="field py-1.5"
           value={filter.to ?? ""}
+          min={filter.from}
+          aria-invalid={reversed || undefined}
           onChange={(e) => onChange({ to: e.target.value || undefined })}
         />
       </label>
@@ -267,6 +275,11 @@ function Filters({ filter, data, onChange }: { filter: DashFilter; data?: Dash; 
         >
           {t("work.dashboard.reset")}
         </button>
+      )}
+      {reversed && (
+        <p role="alert" className="m-0 w-full text-[12.5px] text-danger">
+          {t("work.dashboard.reversed")}
+        </p>
       )}
     </form>
   );

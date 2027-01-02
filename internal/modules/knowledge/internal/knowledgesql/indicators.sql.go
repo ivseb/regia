@@ -38,8 +38,13 @@ from kb_read_campaigns c
 join elements e on e.tenant_id = c.tenant_id and e.id = c.page_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 where c.status = 'active' and e.space_id = any($1::uuid[])
-order by c.due_date nulls last, c.created_at limit 8
+order by c.due_date nulls last, c.created_at limit $2
 `
+
+type CampaignProgressParams struct {
+	SpaceIds []string
+	MaxRows  int64
+}
 
 type CampaignProgressRow struct {
 	Key       string
@@ -53,8 +58,8 @@ type CampaignProgressRow struct {
 	Overdue   bool
 }
 
-func (q *Queries) CampaignProgress(ctx context.Context, spaceIds []string) ([]CampaignProgressRow, error) {
-	rows, err := q.db.Query(ctx, campaignProgress, spaceIds)
+func (q *Queries) CampaignProgress(ctx context.Context, arg CampaignProgressParams) ([]CampaignProgressRow, error) {
+	rows, err := q.db.Query(ctx, campaignProgress, arg.SpaceIds, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
@@ -94,8 +99,13 @@ join lateral (select c.body, c.author_id, c.created_at from kb_thread_comments c
               where c.thread_id = t.id and c.deleted_at is null order by c.created_at desc limit 1) l on true
 left join members m on m.tenant_id = t.tenant_id and m.id = l.author_id
 where t.status = 'open' and e.space_id = any($1::uuid[])
-order by l.created_at desc limit 8
+order by l.created_at desc limit $2
 `
+
+type OpenThreadsParams struct {
+	SpaceIds []string
+	MaxRows  int64
+}
 
 type OpenThreadsRow struct {
 	ThreadID  string
@@ -110,8 +120,8 @@ type OpenThreadsRow struct {
 	Replies   int32
 }
 
-func (q *Queries) OpenThreads(ctx context.Context, spaceIds []string) ([]OpenThreadsRow, error) {
-	rows, err := q.db.Query(ctx, openThreads, spaceIds)
+func (q *Queries) OpenThreads(ctx context.Context, arg OpenThreadsParams) ([]OpenThreadsRow, error) {
+	rows, err := q.db.Query(ctx, openThreads, arg.SpaceIds, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
@@ -161,7 +171,7 @@ const reviewCounts = `-- name: ReviewCounts :one
 select (count(*) filter (where k.next_review < current_date))::int as overdue,
        (count(*) filter (where k.next_review >= current_date and k.next_review <= current_date + 30))::int as soon
 from kb_pages k join elements e on e.tenant_id = k.tenant_id and e.id = k.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-where k.controlled and k.next_review is not null and e.space_id = any($1::uuid[])
+where k.controlled and k.next_review is not null and not e.is_draft and e.space_id = any($1::uuid[])
 `
 
 type ReviewCountsRow struct {

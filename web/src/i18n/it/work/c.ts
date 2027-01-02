@@ -165,6 +165,7 @@ export default {
   "work.dashboard.openedFrom": "Aperte dal",
   "work.dashboard.openedTo": "al",
   "work.dashboard.reset": "Azzera",
+  "work.dashboard.reversed": "La data «al» viene prima della data «dal»: correggi il periodo per vedere i numeri.",
   "work.dashboard.lateRequests": "Richieste in ritardo",
   "work.dashboard.lateDesired": "Oltre la data desiderata",
   "work.dashboard.lateDesiredNote": "aperte, data desiderata passata",

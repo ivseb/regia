@@ -77,10 +77,12 @@ export const providersApi = {
     call<{ items: Assignment[]; can_manage: boolean }>("GET", `/supplier-assignments?application=${q(key)}`),
 
   portal: () => call<Portal>("GET", "/supplier-portal"),
-  vulns: (f: { application?: string; limit?: number }) => {
+  /** Una pagina di problemi; offset = quanti se ne sono già letti. */
+  vulns: (f: { application?: string; offset?: number }) => {
     const p = new URLSearchParams();
     if (f.application) p.set("application", f.application);
-    p.set("limit", String(f.limit ?? 50));
+    p.set("limit", "50");
+    if (f.offset) p.set("offset", String(f.offset));
     return call<{ items: Item[]; total: number }>("GET", `/supplier-portal/vulnerabilities?${p.toString()}`);
   },
   vuln: (id: string) => call<Detail>("GET", `/supplier-portal/vulnerabilities/${q(id)}`),

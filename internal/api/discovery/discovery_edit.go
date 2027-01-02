@@ -282,7 +282,7 @@ func (s *Server) discoveryContext(tx pgx.Tx, e *discoveryEnv, h discoveryHead, i
 		if e.off["knowledge"] || !dsc.Valid(in.Title, 80) {
 			return nil, engine.ErrForbidden
 		}
-		hits, err := s.Knowledge.Search(e.ctx, tx, e.actor, in.Title, in.Text)
+		hits, _, err := s.Knowledge.Search(e.ctx, tx, e.actor, in.Title, in.Text)
 		if err != nil {
 			return nil, err
 		}

@@ -128,7 +128,7 @@ export function CabinaPage({
                   {t("controlRoom.view.main")}
                 </Link>
               ) : (
-                <Link to="/control-room" search={{ view: "scorecard" }}>
+                <Link to="/control-room" search={{ view: "scorecard", unit, period }}>
                   {t("budget.rank.tab.scorecard")}
                   {q.data?.ranking.scorecard ? (
                     <span className="ml-1 font-mono text-[11.5px] tabular">v{q.data.ranking.scorecard.version}</span>

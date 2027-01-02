@@ -42,7 +42,7 @@ func TestListResponsesMatchMaps(t *testing.T) {
 	cases := []struct{ got, want any }{
 		{itemsOf([]string(nil)), map[string]any{"items": []string(nil)}},
 		{itemsOf([]string{"a"}), map[string]any{"items": []string{"a"}}},
-		{incidentListResponse{Items: []risk.IncidentItem{}, Partial: true}, map[string]any{"items": []risk.IncidentItem{}, "partial": true}},
+		{incidentListResponse{Items: []risk.IncidentItem{}, More: true, Partial: true}, map[string]any{"items": []risk.IncidentItem{}, "more": true, "partial": true}},
 		{schemePreviewResponse{}, map[string]any{"valid": false, "result": (*risk.SchemeResult)(nil)}},
 	}
 	for _, c := range cases {

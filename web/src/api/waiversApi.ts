@@ -74,7 +74,13 @@ export type DeadlineItem = {
   owner_id?: string;
 };
 
-export type DeadlineQueue = { items: DeadlineItem[]; counts: Record<string, number>; overdue: number };
+/** bodies: gli organi con qualcosa in coda, prima dei filtri. */
+export type DeadlineQueue = {
+  items: DeadlineItem[];
+  counts: Record<string, number>;
+  overdue: number;
+  bodies: { value: string; name: string }[];
+};
 
 export type DeadlineFilter = { kind?: string; body?: string; status?: string; within?: number };
 

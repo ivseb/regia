@@ -104,7 +104,7 @@ join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 where e.id = any($3::uuid[]) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 order by ts_rank(e.search, websearch_to_tsquery('simple', unaccent($4::text)) || to_tsquery('simple', unaccent($1::text))) desc, e.updated_at desc
-limit 50
+limit $5
 `
 
 type SearchPagesParams struct {
@@ -112,6 +112,7 @@ type SearchPagesParams struct {
 	Options string
 	Ids     []string
 	Query   string
+	MaxRows int64
 }
 
 type SearchPagesRow struct {
@@ -128,6 +129,7 @@ func (q *Queries) SearchPages(ctx context.Context, arg SearchPagesParams) ([]Sea
 		arg.Options,
 		arg.Ids,
 		arg.Query,
+		arg.MaxRows,
 	)
 	if err != nil {
 		return nil, err

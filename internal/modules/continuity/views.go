@@ -63,12 +63,13 @@ func (s *Service) Overview(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	if err != nil {
 		return nil, err
 	}
+	// Il riepilogo è sempre di tutta l'organizzazione: con un filtro i numeri accostati parlerebbero di insiemi diversi.
+	// Quante incoerenze restano nell'elenco filtrato lo dice l'elenco.
 	for _, i := range m.allIssues() {
-		if !issueMatches(i, f, capFilter) {
-			continue
-		}
-		out.Issues = append(out.Issues, i)
 		out.Summary.countIssue(i)
+		if issueMatches(i, f, capFilter) {
+			out.Issues = append(out.Issues, i)
+		}
 	}
 	out.Summary.countBIAAndCritical(m)
 	return out, nil
