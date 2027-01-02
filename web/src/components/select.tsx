@@ -523,6 +523,7 @@ function Panel({
   const body = (
     <div
       ref={root}
+      data-select-list=""
       onKeyDown={onKey}
       onClick={(e) => e.stopPropagation()}
       role={phone ? "dialog" : undefined}

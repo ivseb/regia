@@ -153,7 +153,9 @@ export function Altro({
       if (ref.current) ref.current.open = false;
     };
     const giu = (e: Event) => {
-      if (!ref.current?.contains(e.target as Node)) chiudi();
+      // L'elenco di un menu a tendina sta in fondo alla pagina, ma chi sceglie una voce è ancora qui dentro.
+      const target = e.target as Element;
+      if (!ref.current?.contains(target) && !target.closest("[data-select-list]")) chiudi();
     };
     const tasto = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
