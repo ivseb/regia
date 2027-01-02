@@ -365,6 +365,7 @@ linters:
           allow:
             - regia/internal/modules/finance$ # Categoria di costo e valuta base.
             - regia/internal/modules/finance/internal/structuresql$ # Categorie, fonti e cambi.
+            - regia/internal/modules/finance/internal/allocsql$ # Tariffe orarie, con le stesse query che valorizzano le ore.
         finance-together:
           list-mode: lax
           files: ["${base-path}/internal/modules/finance/internal/together/*.go"]
