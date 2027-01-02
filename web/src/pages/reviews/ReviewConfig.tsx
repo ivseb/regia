@@ -1,6 +1,6 @@
 import { TabRail } from "../../components/TabRail";
 import { EntitySelect, Select } from "../../components/select";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { reviewsApi } from "../../api/reviewsApi";
@@ -8,6 +8,7 @@ import { fieldsApi } from "../../api/fieldsApi";
 import { OwnerLine } from "../../components/OwnersUi";
 import { ActionLink } from "../guided/ReadyActionsLink";
 import { LatestChanges } from "../../configHub/LatestChanges";
+import { keepInView } from "../../lib/keepInView";
 import {
   api,
   type ReviewConfig as Config,
@@ -146,6 +147,13 @@ function Types({ cfg }: { cfg: Config }) {
   const t = useT();
   const [editing, setEditing] = useState<string | null>(null);
   const [unlinkedOnly, setUnlinkedOnly] = useState(false);
+  // Chi arriva da un processo ha già scelto la valutazione: l'elenco è lungo, lo si porta alla sua riga.
+  useEffect(() => {
+    const row = cfg.types.find((x) => window.location.hash === `#review-type-${x.key}`);
+    const el = row && document.getElementById(`review-type-${row.key}`);
+    return el ? keepInView(el) : undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo all'arrivo: dopo, chi legge si sposta da sé
+  }, []);
   const linked = new Set((cfg.triggers ?? []).map((r) => r.review_type));
   const unlinked = cfg.types.filter((r) => !r.archived && !linked.has(r.key));
   // Nomi dei campi per il riepilogo di cosa scrive la valutazione (la chiave se il campo non c'è più).
@@ -182,7 +190,7 @@ function Types({ cfg }: { cfg: Config }) {
       )}
       <ul className="m-0 list-none p-0">
         {(unlinkedOnly ? unlinked : cfg.types).map((t) => (
-          <li key={t.id} className="border-b border-hair py-3">
+          <li key={t.id} id={`review-type-${t.key}`} className="scroll-mt-20 border-b border-hair py-3">
             {editing === t.id ? (
               <TypeForm cfg={cfg} type={t} onDone={() => setEditing(null)} />
             ) : (

@@ -27,7 +27,7 @@ Nella fase si scrive un numero massimo di giorni lavorativi e chi avvisare se si
 
 ## Le valutazioni
 
-Una riga per valutazione: per quali elementi, quando si apre, quanto tempo ha chi la compila e quanto chi risponde. **Modifica** apre tutto ciò che si può cambiare, e in alto una frase dice il risultato.
+Una riga per valutazione: per quali elementi, quando si apre, quanto tempo ha chi la compila e quanto chi risponde. Sotto il nome c'è il **questionario**, cioè le domande che fa: un clic lo apre. Se non è ancora pubblicato la riga lo dice, perché la valutazione non si apre. **Modifica** apre tutto ciò che si può cambiare, e in alto una frase dice il risultato.
 
 - **Per quali**: tutti, o solo in certi casi. Si sceglie un dato e i suoi valori, per esempio «Dimensione: Grande, Media», e se serve un altro dato con «Oppure quando…». Sotto si legge quanti elementi riguarda oggi.
 - **Quando si apre**: alla nascita, entrando in una fase, dopo un'altra valutazione, oppure **appena lo si dichiara**: se il dato c'è già si apre subito, se arriva dopo si apre in quel momento.
@@ -35,7 +35,7 @@ Una riga per valutazione: per quali elementi, quando si apre, quanto tempo ha ch
 - **Serve per passare a**: la fase in cui non si entra finché è aperta. Il passaggio aspetta tutte le valutazioni obbligatorie, non solo questa.
 - **Se qualcuno è in ritardo**: si avvisa sempre chi deve farlo; si può aggiungere il responsabile del team e altri ruoli, dopo i giorni che scegli.
 
-**Aggiungi una valutazione** propone quelle che l'organizzazione ha già. Le domande e gli esiti si scrivono in **Configurazione → Valutazioni**. Tempi e persone valgono ovunque quella valutazione si usi; quelle già aperte tengono il termine che hanno.
+**Aggiungi una valutazione** propone quelle che l'organizzazione ha già. Per usare un altro questionario o altri esiti c'è **Cambia il questionario o gli esiti**, in fondo a «Modifica»; le domande si scrivono in **Configurazione → Valutazioni**. Tempi e persone valgono ovunque quella valutazione si usi; quelle già aperte tengono il termine che hanno.
 
 ## Se un dato bloccato è sbagliato
 
