@@ -4,7 +4,10 @@
 //   node build.mjs                 base /regia/ (GitHub Pages)
 //   SITE_BASE=/ node build.mjs     base alla radice, per provare in locale
 //
-// Dipendenza: solo `marked`.
+import { execFileSync } from "node:child_process";
+import { portal, navigation } from "./portal.mjs";
+import { catalogs } from "./catalog.mjs";
+import { copyMedia, offlineManual, publish } from "./publish.mjs";
 
 import fs from "node:fs";
 import path from "node:path";
@@ -239,6 +242,8 @@ function resolveHref(href, fromKey) {
   }
   if (target.startsWith("docs/")) {
     const rel = target.slice(5);
+    if (rel==="openapi/") return {kind:"page",href:url("developers/api/")};
+    if (/^openapi\/[\w-]+\.json$/.test(rel)) return {kind:"page",href:url("developers/api/"+path.basename(rel,".json")+"/")};
     if (docAssets.includes(rel)) return { kind: "asset", href: url(`${DOCS_DIR}/${rel}`) };
     return { kind: "none" };
   }
@@ -302,6 +307,10 @@ function renderDoc(doc) {
     },
   });
   let html = m.parse(doc.md);
+  if (isHandsOn(doc.key)) {
+    let n=0;
+    html=html.replace(/<p><strong>((?:Passo|Step) \d+[^<]*)<\/strong>/gi, (_,label)=>`<p id="step-${++n}"><strong>${label}</strong>`);
+  }
   // Il lettore è un blocco: fuori dal paragrafo in cui il markdown lo mette. La riga in corsivo sotto il
   // titolo (capitolo, durata, per chi) è la scheda del capitolo.
   html = html.replace(/<p>(<figure class="guide-video">[\s\S]*?<\/figure>)<\/p>/g, "$1");
@@ -316,10 +325,6 @@ function renderDoc(doc) {
 /* ------------------------------------------------------------------ schermate */
 
 /* ------------------------------------------------------------------ disegni */
-
-// Dimensioni delle schermate (static/img/*.webp, tutte 2000×1250).
-const SHOT_W = 2000, SHOT_H = 1250;
-const shotExists = (id) => fs.existsSync(path.join(STATIC, "img", `${id}.webp`));
 
 // Icone dei moduli: tratti da 2 px, angoli vivi, griglia 24×24.
 const ICONS = {
@@ -352,50 +357,6 @@ function contours({ cx, cy, rings, step, seed, cls = "topo" }) {
   return `<g class="${cls}">${out.join("")}</g>`;
 }
 
-// Le linee colorate che attraversano lo sfondo dell'hero: le stesse della mappa del percorso.
-function heroLines() {
-  const line = (m, d, delay) => `<path class="hl hl-${m}" style="--d:${delay}s" d="${d}" pathLength="1"/>`;
-  return `<svg class="hero-lines" viewBox="0 0 1440 760" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
-      ${contours({ cx: 1180, cy: 150, rings: 9, step: 34, seed: 1.7 })}
-      ${contours({ cx: 120, cy: 700, rings: 6, step: 40, seed: 4.2 })}
-      ${line("demand", "M-20 520 H520 L640 400 H1460", 0.1)}
-      ${line("budget", "M-20 600 H380 L460 520 H700 L820 400", 0.35)}
-      ${line("grc", "M200 780 V700 L300 600 H860 L980 480 H1460", 0.55)}
-      ${line("devsecops", "M900 780 L1040 640 H1460", 0.75)}
-      ${line("arch", "M1460 300 H1180 L1060 420", 0.95)}
-      ${line("work", "M-20 440 H300 L380 360 H560", 1.1)}
-    </svg>`;
-}
-
-// Mappa del percorso come una mappa della metropolitana.
-function journeyMap(J) {
-  const Y = 190, X = [60, 195, 330, 465, 600, 735, 870, 1100];
-  const lbl = (x, y, t, anchor = "middle", cls = "st-l") => `<text class="${cls}" x="${x}" y="${y}" text-anchor="${anchor}">${esc(t)}</text>`;
-  const stop = (x, y, cls = "") => `<circle class="st ${cls}" cx="${x}" cy="${y}" r="8"/>`;
-  const line = (m, d, delay) => `<path class="ml ml-${m}" style="--d:${delay}s" d="${d}" pathLength="1"/>`;
-  return `<svg class="metro" viewBox="0 0 1200 340" role="img" aria-label="${esc(J.aria)}">
-      ${line("budget", "M525 190 L625 90 H800", 0.5)}
-      ${line("grc", "M395 190 L485 280 H760 L850 190", 0.3)}
-      ${line("devsecops", "M790 190 L860 120 H1140", 0.8)}
-      ${line("arch", "M985 190 L1075 280 H1140", 1)}
-      ${line("demand", `M${X[0]} ${Y} H${X[7]}`, 0)}
-      <g class="stops">
-        ${X.map((x, i) => (i === 6 ? `<rect class="st st-x" x="${x - 14}" y="${Y - 10}" width="28" height="20" rx="10"/>` : stop(x, Y, i === 0 || i === 7 ? "st-end" : ""))).join("")}
-        ${[680, 800].map((x) => stop(x, 90)).join("")}
-        ${[540, 625, 710].map((x) => stop(x, 280)).join("")}
-        ${[900, 1010, 1140].map((x) => stop(x, 120)).join("")}
-        ${stop(1140, 280)}
-      </g>
-      <g class="labels">
-        ${J.main.map((t, i) => lbl(X[i], Y - 24, t, "middle", i === 0 || i === 7 ? "st-l st-big" : "st-l")).join("")}
-        ${lbl(880, Y + 30, J.gate, "start", "st-note")}
-        ${lbl(680, 68, J.budget[0])}${lbl(800, 68, J.budget[1])}
-        ${J.grc.map((t, i) => lbl([540, 625, 710][i], 310, t)).join("")}
-        ${lbl(900, 98, J.devsecops[0])}${lbl(1010, 98, J.devsecops[1])}${lbl(1185, 98, J.devsecops[2], "end")}
-        ${lbl(1185, 310, J.arch[0], "end")}
-      </g>
-    </svg>`;
-}
 
 // Schema dell'architettura: il binario al centro, gli altri sistemi intorno.
 function archDiagram(A) {
@@ -417,11 +378,6 @@ function archDiagram(A) {
     </svg>`;
 }
 
-// Una finestra del prodotto, con barra e ombra piena.
-function win(img, alt, cls = "", addr = "regia.azienda.it", eager = false) {
-  return `<figure class="win ${cls}"><div class="win-bar" aria-hidden="true"><i></i><i></i><i></i><span>${esc(addr)}</span></div><img src="${url(`img/${img}.webp`)}" alt="${esc(alt)}" width="${SHOT_W}" height="${SHOT_H}"${eager ? ' fetchpriority="high"' : ' loading="lazy" decoding="async"'}></figure>`;
-}
-
 /* ------------------------------------------------------------------ modello di pagina */
 
 const LOGO = (cls = "") =>
@@ -438,50 +394,27 @@ const P = {
   en: { home: "en/", install: "en/installation/", docs: "en/documentation/" },
 };
 
-// Piccolo script: animazioni all'ingresso nello schermo e schede dell'installazione.
-// Senza JavaScript (o con «riduci movimento») tutto resta visibile e fermo.
-const SCRIPT = `<script>
-(() => {
-  const d = document.documentElement;
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObserver" in window) {
-    d.classList.add("anim");
-    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { const t = e.target; t.classList.add("in"); io.unobserve(t); setTimeout(() => t.removeAttribute("data-reveal"), 1800); } }), { rootMargin: "0px 0px -12% 0px" });
-    document.querySelectorAll("[data-reveal]").forEach((el) => io.observe(el));
-  }
-  document.querySelectorAll("[data-tabs]").forEach((box) => {
-    const tabs = [...box.querySelectorAll('[role="tab"]')];
-    const show = (t) => tabs.forEach((x) => { const on = x === t; x.setAttribute("aria-selected", on); x.tabIndex = on ? 0 : -1; document.getElementById(x.getAttribute("aria-controls")).hidden = !on; });
-    tabs.forEach((t, i) => {
-      t.addEventListener("click", () => show(t));
-      t.addEventListener("keydown", (e) => { const k = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (k) { const n = tabs[(i + k + tabs.length) % tabs.length]; show(n); n.focus(); } });
-    });
-    box.classList.add("js");
-    show(tabs[0]);
-  });
-})();
-</script>`;
-
 function layout({ L, kind, path: pagePath, title, description, body, bodyClass = "", ogImage, alt }) {
-  const other = L.lang === "it" ? en : it;
+
   const here = L.lang;
   const F = landing[here].footer;
   const sw = (lang) => {
     const target = alt?.[lang] ?? (kind === "doc" ? P[lang].docs : P[lang][kind] ?? P[lang].home);
     return lang === here
       ? `<span lang="${lang}" aria-current="true">${lang}</span>`
-      : `<a href="${url(target)}" lang="${lang}" hreflang="${lang}" aria-label="${lang === "it" ? "Italiano" : "English"}">${lang}</a>`;
+      : `<a href="${url(target)}" lang="${lang}" hreflang="${lang}" aria-label="${lang.toUpperCase()} · ${lang === "it" ? "Italiano" : "English"}">${lang}</a>`;
   };
   const pageUrl = ORIGIN + url(pagePath);
-  const altLinks = ["it", "en"]
+  const altLinks = (kind === "doc" && !alt && pagePath !== P[here].docs ? [here] : ["it", "en"])
     .map((l) => {
-      const target = alt?.[l] ?? (kind === "doc" ? P[l].docs : P[l][kind] ?? P[l].home);
+      const target = alt?.[l] ?? (kind === "doc" && pagePath !== P[here].docs ? pagePath : undefined) ?? (kind === "doc" ? P[l].docs : P[l][kind] ?? P[l].home);
       return `<link rel="alternate" hreflang="${l}" href="${ORIGIN + url(target)}">`;
     })
     .join("\n  ");
-  const cur = (k) => (kind === k ? ' aria-current="page"' : "");
+
   const fullTitle = title === L.name ? `${L.name}: ${L.tagline}` : `${title} · ${L.name}`;
   const og = ogImage ? `<meta property="og:image" content="${ORIGIN + url(ogImage)}">\n  <meta name="twitter:card" content="summary_large_image">` : `<meta name="twitter:card" content="summary">`;
-  void other;
+
   return `<!doctype html>
 <html lang="${L.htmlLang}">
 <head>
@@ -503,21 +436,12 @@ function layout({ L, kind, path: pagePath, title, description, body, bodyClass =
   ${og}
   <link rel="preload" href="${url("fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2")}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="${url("site.css")}">
+  <link rel="stylesheet" href="${url("portal.css")}">
+  <script defer src="${url("portal.js")}"></script>
 </head>
 <body class="${bodyClass}">
   <a class="skip-link" href="#contenuto">${esc(L.skip)}</a>
-  <header class="site-header">
-    <div class="wrap">
-      <a class="brand" href="${url(P[here].home)}" aria-label="${L.name}">${LOGO()}<span>${L.name}</span></a>
-      <nav class="site-nav" aria-label="${esc(L.menu)}">
-        <a href="${url(P[here].home)}#funzionalita">${esc(L.nav.features)}</a>
-        <a href="${url(P[here].install)}"${cur("install")}>${esc(L.nav.install)}</a>
-        <a href="${url(P[here].docs)}"${cur("doc")}>${esc(L.nav.docs)}</a>
-        <a href="${REPO}" rel="noopener">${esc(L.nav.code)}</a>
-        <div class="lang" role="group" aria-label="${esc(L.langLabel)}">${sw("it")}${sw("en")}</div>
-      </nav>
-    </div>
-  </header>
+  ${navigation({lang:here,sw,url,P,logo:LOGO(),esc,menu:L.menu,repo:REPO})}
   <main id="contenuto" tabindex="-1">
 ${body}
   </main>
@@ -546,7 +470,6 @@ ${body}
       <p class="foot-line">${esc(F.line)}</p>
     </div>
   </footer>
-${SCRIPT}
 </body>
 </html>
 `;
@@ -556,161 +479,6 @@ ${SCRIPT}
 function pageBand({ label, title, lead = "", crumbs = "" }) {
   return `<div class="band"><div class="band-bg" aria-hidden="true"><svg viewBox="0 0 1440 260" preserveAspectRatio="xMidYMid slice">${contours({ cx: 1240, cy: 40, rings: 7, step: 30, seed: 2.4 })}<path class="hl hl-demand" d="M-20 230 H900 L980 150 H1460" pathLength="1"/><path class="hl hl-grc" d="M600 290 L700 190 H1460" pathLength="1" style="--d:.3s"/></svg></div>
     <div class="wrap">${crumbs}${label ? `<p class="label">${esc(label)}</p>` : ""}<h1>${title}</h1>${lead ? `<p class="lead">${lead}</p>` : ""}</div></div>`;
-}
-
-/* ------------------------------------------------------------------ home */
-
-const QUICK_DOCKER = `git clone https://github.com/ivseb/regia && cd regia
-docker build -f deploy/Dockerfile -t regia .
-docker run -d --name regia -p 8080:8080 \\
-  -v regia-data:/data --stop-timeout 60 regia`;
-const QUICK_BINARY = `git clone https://github.com/ivseb/regia && cd regia
-make web build
-./bin/regia serve --data ./data`;
-
-function homePage(L) {
-  const here = L.lang;
-  const T = landing[here];
-  const H = T.hero;
-  const hasBench = docs.has("benchmark");
-
-  const hero = `
-    <section class="hero" aria-labelledby="h-hero">
-      ${heroLines()}
-      <div class="wrap hero-text">
-        <p class="kicker"><span class="dot" aria-hidden="true"></span>${esc(H.kicker)}</p>
-        <h1 id="h-hero">${esc(H.titleA)} <mark>${esc(H.titleMark)}</mark> ${esc(H.titleB)}</h1>
-        <p class="lead">${esc(H.lead)}</p>
-        <div class="actions">
-          <a class="btn primary" href="${url(P[here].install)}">${esc(H.primary)}</a>
-          <a class="btn ghost" href="#prodotto">${esc(H.secondary)}</a>
-          <a class="btn link" href="${REPO}" rel="noopener">${esc(H.code)} →</a>
-        </div>
-      </div>
-      <div class="wrap hero-stage">
-        <div class="stage">
-          ${win("roadmap-dark", H.shotBack, "w-back", "regia.azienda.it/roadmap", true)}
-          ${win("requests", H.shotFront, "w-front", "regia.azienda.it/richieste", true)}
-          <p class="callout c1" aria-hidden="true"><i class="bg-demand"></i>${esc(H.callouts[0])}</p>
-          <p class="callout c2" aria-hidden="true"><i class="bg-grc"></i>${esc(H.callouts[1])}</p>
-          <p class="callout c3" aria-hidden="true"><i class="bg-budget"></i>${esc(H.callouts[2])}</p>
-        </div>
-      </div>
-    </section>`;
-
-  const stamps = `
-    <section class="stamps" aria-labelledby="h-stamps"><div class="wrap">
-      <h2 id="h-stamps" class="label">${esc(T.stamps.label)}</h2>
-      <ul>${T.stamps.items.map((s, i) => `<li data-reveal style="--i:${i}">${esc(s)}</li>`).join("")}</ul>
-      <p class="note">${esc(T.stamps.note)}</p>
-    </div></section>`;
-
-  const J = T.journey;
-  const journey = `
-    <section class="section journey" id="percorso" aria-labelledby="h-journey"><div class="wrap">
-      <div class="head"><p class="label">${esc(J.label)}</p><h2 id="h-journey">${esc(J.title)}</h2><p class="lead">${esc(J.lead)}</p></div>
-      <p class="metro-hint" aria-hidden="true">${esc(J.hint)} →</p>
-      <div class="metro-wrap" data-reveal tabindex="0" role="group" aria-labelledby="h-journey">${journeyMap(J)}</div>
-      <ul class="legend">${J.legend.map(([m, t]) => `<li><i class="bg-${m}"></i>${esc(t)}</li>`).join("")}</ul>
-    </div></section>`;
-
-  const tourItems = T.tour.items
-    .filter((t) => shotExists(t.img))
-    .map((t, i) => {
-      const second = t.img2 && shotExists(t.img2) ? win(t.img2, t.alt2, "w-second") : "";
-      return `
-      <article class="tour-row m-${t.m}${i % 2 ? " flip" : ""}">
-        <div class="tour-text" data-reveal>
-          <p class="tag">${icon(t.m)}<span>${esc(t.tag)}</span></p>
-          <h3>${esc(t.title)}</h3>
-          <p>${inline(t.text)}</p>
-          <ul class="ticks">${t.points.map((p) => `<li>${inline(p)}</li>`).join("")}</ul>
-        </div>
-        <div class="tour-media${second ? " has-second" : ""}" data-reveal>
-          <div class="tint" aria-hidden="true"></div>
-          ${win(t.img, t.alt, "w-main")}
-          ${second}
-        </div>
-      </article>`;
-    })
-    .join("");
-  const tour = `
-    <section class="section tour" id="prodotto" aria-labelledby="h-tour"><div class="wrap">
-      <div class="head"><p class="label">${esc(T.tour.label)}</p><h2 id="h-tour">${esc(T.tour.title)}</h2></div>
-      ${tourItems}
-    </div></section>`;
-
-  const N = T.numbers;
-  const numbers = `
-    <section class="numbers" aria-labelledby="h-num">
-      <svg class="numbers-bg" viewBox="0 0 1440 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">${contours({ cx: 260, cy: 380, rings: 10, step: 36, seed: 0.8, cls: "topo topo-light" })}${contours({ cx: 1300, cy: 40, rings: 6, step: 34, seed: 3.1, cls: "topo topo-light" })}</svg>
-      <div class="wrap">
-        <p class="label">${esc(N.label)}</p>
-        <h2 id="h-num">${esc(N.title)}</h2>
-        <dl>${N.items.map(([a, b], i) => `<div data-reveal style="--i:${i}"><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join("")}</dl>
-        ${hasBench ? `<p><a href="${docUrl("benchmark")}" lang="it">${esc(N.link)} →</a></p>` : ""}
-      </div>
-    </section>`;
-
-  const M = T.modules;
-  const modules = `
-    <section class="section" id="funzionalita" aria-labelledby="h-mod"><div class="wrap">
-      <div class="head"><p class="label">${esc(M.label)}</p><h2 id="h-mod">${esc(M.title)}</h2><p class="lead">${esc(M.lead)}</p></div>
-      <div class="modules">${L.modules.items
-        .map(
-          (m, i) => `
-        <article class="module m-${MODULE_KEYS[i]}" data-reveal style="--i:${i % 4}">
-          <div class="module-head"><span class="chip">${icon(MODULE_KEYS[i])}</span><div><h3>${esc(m.name)}</h3><p class="sub">${esc(m.sub)}</p></div></div>
-          <ul>${m.points.map((p) => `<li>${inline(p)}</li>`).join("")}</ul>
-        </article>`
-        )
-        .join("")}
-      </div>
-    </div></section>`;
-
-  const A = T.arch;
-  const arch = `
-    <section class="section arch" id="architettura" aria-labelledby="h-arch"><div class="wrap">
-      <div class="head"><p class="label">${esc(A.label)}</p><h2 id="h-arch">${esc(A.title)}</h2><p class="lead">${inline(A.lead)}</p></div>
-      <div class="arch-grid">
-        <div class="arch-fig" data-reveal>${archDiagram(A)}</div>
-        <dl class="arch-points">${A.points.map(([h, p]) => `<div><dt>${esc(h)}</dt><dd>${inline(p)}</dd></div>`).join("")}</dl>
-      </div>
-    </div></section>`;
-
-  const Q = T.install;
-  const install = `
-    <section class="section quick" id="installa" aria-labelledby="h-quick"><div class="wrap quick-grid">
-      <div class="head"><p class="label">${esc(Q.label)}</p><h2 id="h-quick">${esc(Q.title)}</h2>
-        <p class="note">${inline(Q.note)}</p>
-        <p><a href="${url(P[here].install)}">${esc(Q.more)} →</a></p></div>
-      <div class="term" data-tabs data-reveal>
-        <div class="term-bar"><span class="term-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-          <div role="tablist" aria-label="${esc(Q.label)}">
-            <button role="tab" id="tab-d-${here}" aria-controls="pan-d-${here}" aria-selected="true">${esc(Q.docker)}</button>
-            <button role="tab" id="tab-b-${here}" aria-controls="pan-b-${here}" aria-selected="false">${esc(Q.binary)}</button>
-          </div></div>
-        <div role="tabpanel" id="pan-d-${here}" aria-labelledby="tab-d-${here}"><pre tabindex="0"><code>${esc(QUICK_DOCKER)}</code></pre></div>
-        <div role="tabpanel" id="pan-b-${here}" aria-labelledby="tab-b-${here}"><pre tabindex="0"><code>${esc(QUICK_BINARY)}</code></pre></div>
-      </div>
-    </div></section>`;
-
-  const C = T.cta;
-  const cta = `
-    <section class="cta" aria-labelledby="h-cta">
-      ${heroLines()}
-      <div class="wrap">
-        <h2 id="h-cta">${esc(C.title)}</h2>
-        <p>${esc(C.text)}</p>
-        <div class="actions">
-          <a class="btn primary" href="${url(P[here].install)}">${esc(C.primary)}</a>
-          <a class="btn ghost" href="${url(P[here].docs)}">${esc(C.secondary)}</a>
-        </div>
-      </div>
-    </section>`;
-
-  const body = hero + stamps + journey + tour + numbers + modules + arch + install + cta;
-  emit(P[here].home + "index.html", layout({ L, kind: "home", path: P[here].home, title: L.name, description: L.description, body, bodyClass: "home", ogImage: "img/og.png" }));
 }
 
 /* ------------------------------------------------------------------ installazione */
@@ -728,7 +496,7 @@ docker build -f deploy/Dockerfile -t regia .`;
 make web build`;
   const BIN_RUN = `./bin/regia serve --data ./data`;
   const BIN_PG = `REGIA_PG_BIN=/usr/lib/postgresql/18/bin ./bin/regia serve --data ./data`;
-  const FIRST_DOCKER = `docker exec -it -e REGIA_ADMIN_PASSWORD regia regia tenant create --data /data \\
+  const FIRST_DOCKER = `docker exec -it regia regia tenant create --data /data \\
   --slug acme --name "ACME S.p.A." --admin-email nome@azienda.it --platform-admin`;
   const FIRST_BIN = `./bin/regia tenant create --data ./data \\
   --slug acme --name "ACME S.p.A." --admin-email nome@azienda.it --platform-admin`;
@@ -761,9 +529,11 @@ make web build`;
       <p>${inline(I.binary.external)}</p>
 
       <h2 id="primo-accesso">${esc(I.first.title)}</h2>
+      <p>${esc(catalogs[here].t.extra.setup)}</p>${code("docker exec -it regia cat /data/keys/setup.code")}
+      <p><a href="${docUrl("first-setup")}">${catalogs[here].t.extra.start}</a></p>
       <p>${inline(I.first.text)}</p>
       <p>${esc(I.first.docker)}</p>${code(FIRST_DOCKER)}
-      <p>${esc(I.first.binary)}</p>${code("export REGIA_ADMIN_PASSWORD='una-password-lunga-e-casuale'\n" + FIRST_BIN)}
+      <p>${esc(I.first.binary)}</p>${code(FIRST_BIN)}
       <p>${inline(I.first.after)}</p>
       <p class="note">${inline(noteHttp)}</p>
 
@@ -861,11 +631,14 @@ function docPage(doc) {
     const link = (d, cls, label) => (d ? `<a class="${cls}" href="${docUrl(d.key)}"><span>${esc(label)}</span><strong>${d.num}. ${esc(d.title)}</strong></a>` : "");
     pager = `<nav class="guide-pager" aria-label="${esc(L.docsIndex.handsOn)}">${link(list[i - 1], "prev", L.docsIndex.prev)}${link(list[i + 1], "next", L.docsIndex.next)}</nav>`;
   }
+  const toc = [...html.matchAll(/<h2 id="([^"]+)">(.*?) <a class="anchor"/g)];
+  const index = toc.length > 1 ? `<details class="toc"><summary>${catalogs[L.lang].t.index}</summary>${toc.map(([,id,title])=>`<a href="#${id}">${title.replace(/<[^>]+>/g,"")}</a>`).join("")}</details>` : "";
   const body = `
     ${pageBand({ label: "", title: `<span class="band-ico m-${m}">${icon(m)}</span>${esc(doc.title)}`, crumbs })}
     <div class="wrap docs-layout">
     ${docNav(doc.key, L)}
     <article class="article">
+${index}
 ${html}
       ${pager}
       <p class="source-link"><a href="${sourceUrl("docs/" + doc.rel)}" rel="noopener">${esc(L.docsIndex.source)}</a> · <code>docs/${esc(doc.rel)}</code></p>
@@ -882,7 +655,7 @@ ${html}
 
 // Indice della documentazione: un sommario. In alto da dove partire, poi le guide in colonne per
 // argomento (titolo e una riga), poi le note per sviluppatori per area (solo i titoli).
-function docsIndexPage(L) {
+function docsIndexPage(L, tiles) {
   const D = L.docsIndex;
   const isIt = L.lang === "it";
   const lang = isIt ? "" : ' lang="it"';
@@ -912,6 +685,7 @@ function docsIndexPage(L) {
   const body = `
     ${pageBand({ label: D.nav, title: esc(D.title), lead: isIt ? esc(D.lead) : "" })}
     <div class="wrap page"><div>
+      ${tiles}
       ${notice}
       <h2 class="h-plain">${esc(D.startTitle)}</h2>
       <ul class="doc-start">${start}</ul>
@@ -946,22 +720,35 @@ fs.cpSync(STATIC, DIST, { recursive: true });
 for (const rel of docAssets) {
   const dest = path.join(DIST, DOCS_DIR, rel);
   fs.mkdirSync(path.dirname(dest), { recursive: true });
-  fs.copyFileSync(path.join(DOCS, rel), dest);
+  copyMedia(path.join(DOCS, rel), dest);
 }
 
+fs.cpSync(path.join(DOCS,"openapi"),path.join(DIST,"openapi"),{recursive:true});
+execFileSync("go",["run","./scripts/godocs","-out",path.join(DIST,"reference/go")],{cwd:ROOT,stdio:"inherit"});
+const pdf=process.argv.includes("--pdf");
+let reference;
+if (process.argv.includes("--schema")) {
+  const file=path.join(DIST,"schema.json");
+  execFileSync("go",["run","./scripts/schema","-check","-reference",file],{cwd:ROOT,stdio:"inherit"});
+  reference=JSON.parse(fs.readFileSync(file,"utf8"));
+}
+const versions=execFileSync("git", ["tag","--sort=-version:refname","--list","v*"], {cwd:ROOT,encoding:"utf8"}).trim().split("\n").filter(v=>/^v\d+\.\d+\.\d+$/.test(v));
+const offline=offlineManual({DIST,BASE,ORIGIN});
 for (const L of [it, en]) {
-  homePage(L);
+  const tiles=portal({L,P,emit,layout,url,docUrl,docs,HANDS,esc,renderDoc,icon,landing,REPO,archDiagram,offline,sourceUrl,ROOT,walk,versions,pdf,DIST,reference});
   installPage(L);
-  docsIndexPage(L);
+  docsIndexPage(L, tiles);
 }
 for (const d of docs.values()) if (!isReadme(d.key)) docPage(d);
 notFoundPage();
+publish({PAGES,DIST,ORIGIN,url});
 
 for (const { file, html } of PAGES) {
   const out = path.join(DIST, file);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, html);
 }
+if(pdf)await (await import("./books.mjs")).books(DIST);
 // Il sito non usa Jekyll: i file che iniziano per «_» devono servirsi tali e quali.
 fs.writeFileSync(path.join(DIST, ".nojekyll"), "");
 

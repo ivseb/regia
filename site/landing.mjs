@@ -7,47 +7,6 @@ export const MODULE_KEYS = ["demand", "projects", "work", "budget", "knowledge",
 
 export const landing = {
   it: {
-    hero: {
-      kicker: "Open source · AGPL-3.0 · sui tuoi server",
-      titleA: "La",
-      titleMark: "cabina di regia",
-      titleB: "del lavoro aziendale.",
-      lead:
-        "Dalla richiesta di business al rilascio in produzione, con approvazioni, budget, rischi e prove per l'audit nello stesso posto. Un solo binario con Postgres incluso, e i dati restano a casa tua.",
-      primary: "Installa in un minuto",
-      secondary: "Guarda il prodotto",
-      code: "Codice su GitHub",
-      shotFront: "Elenco delle richieste di Regia, con la barra della query e la fase di ciascuna richiesta",
-      shotBack: "Roadmap di portafoglio di Regia in tema scuro, con le fasi delle richieste e le scadenze normative",
-      callouts: ["Query e viste salvate", "Scadenze normative sulla roadmap", "Tema chiaro e scuro"],
-    },
-    stamps: {
-      label: "Cataloghi normativi inclusi",
-      items: ["DORA", "NIS2", "ISO/IEC 27001", "GDPR", "AgID"],
-      note: "Caricati come dati e segnati «da verificare» finché un amministratore non li conferma.",
-    },
-    journey: {
-      label: "Il percorso",
-      title: "Una richiesta, e tutto quello che ne consegue",
-      lead:
-        "In Regia gli oggetti sono collegati tra loro. Da una richiesta si arriva al budget che la paga, ai rischi e ai controlli che la riguardano, al codice che la realizza e alle applicazioni su cui atterra.",
-      main: ["Richiesta", "Triage", "Valutazione", "Approvazione", "Piano", "Sviluppo", "Rilascio", "Produzione"],
-      budget: ["Stanziamento", "Costo delle ore"],
-      grc: ["Rischi", "Controlli", "Requisiti"],
-      devsecops: ["SBOM", "Vulnerabilità", "Metriche DORA"],
-      arch: ["Applicazioni"],
-      gate: "gate di rilascio",
-      hint: "Scorri la mappa",
-      legend: [
-        ["demand", "Demand e stage-gate"],
-        ["budget", "Budget gerarchico"],
-        ["grc", "Rischi e conformità"],
-        ["devsecops", "DevSecOps"],
-        ["arch", "Architettura"],
-      ],
-      aria:
-        "Mappa a linee: la linea principale va da Richiesta a Produzione passando per Triage, Valutazione, Approvazione, Piano, Sviluppo e Rilascio. Dopo l'approvazione parte la linea del budget (stanziamento, costo delle ore). Dopo la valutazione parte la linea dei rischi (rischi, controlli, requisiti), che rientra al gate di rilascio. Dallo sviluppo parte la linea DevSecOps (SBOM, vulnerabilità, metriche DORA). Prima della produzione parte la linea dell'architettura (applicazioni).",
-    },
     tour: {
       label: "Il prodotto",
       title: "Un'interfaccia densa e veloce, per chi ci lavora tutto il giorno",
@@ -156,22 +115,6 @@ export const landing = {
         },
       ],
     },
-    numbers: {
-      label: "Misurato, non promesso",
-      title: "Veloce anche con tanti dati",
-      items: [
-        ["1 M", "richieste in un solo tenant, nel benchmark"],
-        ["< 5 ms", "per dettaglio e liste, al 95° percentile"],
-        ["< 75 ms", "per la ricerca full-text"],
-        ["0", "servizi esterni da installare"],
-      ],
-      link: "Come l'abbiamo misurato",
-    },
-    modules: {
-      label: "Funzionalità per modulo",
-      title: "Nove aree, un solo modello di dati",
-      lead: "Ogni modulo si accende o si spegne per organizzazione.",
-    },
     arch: {
       label: "Come è fatto",
       title: "Un solo binario. Il resto è già dentro.",
@@ -191,20 +134,6 @@ export const landing = {
         ["AI facoltativa", "Ogni funzione lavora anche senza."],
       ],
     },
-    install: {
-      label: "Installazione",
-      title: "Prova Regia sul tuo computer",
-      docker: "Docker",
-      binary: "Dal sorgente",
-      note: "Poi apri http://localhost:8080. Il controllo di salute risponde su `/healthz`.",
-      more: "Guida completa all'installazione",
-    },
-    cta: {
-      title: "Il codice è pubblico. Provalo oggi.",
-      text: "Licenza AGPL-3.0: puoi installarlo, studiarlo e adattarlo. Le modifiche che offri in rete restano aperte.",
-      primary: "Installa Regia",
-      secondary: "Leggi la documentazione",
-    },
     footer: {
       product: "Prodotto",
       docs: "Documentazione",
@@ -221,47 +150,6 @@ export const landing = {
   },
 
   en: {
-    hero: {
-      kicker: "Open source · AGPL-3.0 · on your own servers",
-      titleA: "The",
-      titleMark: "control room",
-      titleB: "for the work of your company.",
-      lead:
-        "From the business request to the production release, with approvals, budget, risks and audit evidence in one place. One binary with Postgres included, and your data stays with you.",
-      primary: "Install in a minute",
-      secondary: "See the product",
-      code: "Code on GitHub",
-      shotFront: "The Regia request list, with the query bar and the phase of each request",
-      shotBack: "The Regia portfolio roadmap in dark theme, with request phases and regulatory deadlines",
-      callouts: ["Queries and saved views", "Regulatory deadlines on the roadmap", "Light and dark theme"],
-    },
-    stamps: {
-      label: "Regulatory catalogues included",
-      items: ["DORA", "NIS2", "ISO/IEC 27001", "GDPR", "AgID"],
-      note: "Loaded as data and marked “to be verified” until an administrator confirms them.",
-    },
-    journey: {
-      label: "The journey",
-      title: "One request, and everything that follows from it",
-      lead:
-        "In Regia objects are linked to each other. From a request you reach the budget that pays for it, the risks and controls that concern it, the code that implements it and the applications it lands on.",
-      main: ["Request", "Triage", "Assessment", "Approval", "Plan", "Build", "Release", "Production"],
-      budget: ["Allocation", "Cost of hours"],
-      grc: ["Risks", "Controls", "Requirements"],
-      devsecops: ["SBOM", "Vulnerabilities", "DORA metrics"],
-      arch: ["Applications"],
-      gate: "release gate",
-      hint: "Scroll the map",
-      legend: [
-        ["demand", "Demand and stage-gate"],
-        ["budget", "Hierarchical budget"],
-        ["grc", "Risk and compliance"],
-        ["devsecops", "DevSecOps"],
-        ["arch", "Architecture"],
-      ],
-      aria:
-        "Line map: the main line runs from Request to Production through Triage, Assessment, Approval, Plan, Build and Release. After approval the budget line branches off (allocation, cost of hours). After assessment the risk line branches off (risks, controls, requirements) and rejoins at the release gate. From build the DevSecOps line branches off (SBOM, vulnerabilities, DORA metrics). Before production the architecture line branches off (applications).",
-    },
     tour: {
       label: "The product",
       title: "A dense, fast interface for people who work in it all day",
@@ -370,22 +258,6 @@ export const landing = {
         },
       ],
     },
-    numbers: {
-      label: "Measured, not promised",
-      title: "Fast with lots of data too",
-      items: [
-        ["1 M", "requests in a single tenant, in the benchmark"],
-        ["< 5 ms", "for detail and lists, at the 95th percentile"],
-        ["< 75 ms", "for full-text search"],
-        ["0", "external services to install"],
-      ],
-      link: "How we measured it",
-    },
-    modules: {
-      label: "Features by module",
-      title: "Nine areas, one data model",
-      lead: "Each module can be switched on or off per organisation.",
-    },
     arch: {
       label: "How it is built",
       title: "One binary. Everything else is already inside.",
@@ -404,20 +276,6 @@ export const landing = {
         ["Italian and English", "Full interface in both languages, light and dark themes, keyboard navigation."],
         ["Optional AI", "Every feature works without it."],
       ],
-    },
-    install: {
-      label: "Installation",
-      title: "Try Regia on your computer",
-      docker: "Docker",
-      binary: "From source",
-      note: "Then open http://localhost:8080. The health check answers on `/healthz`.",
-      more: "Full installation guide",
-    },
-    cta: {
-      title: "The code is public. Try it today.",
-      text: "AGPL-3.0 licence: you can install it, study it and adapt it. Changes you offer over a network stay open.",
-      primary: "Install Regia",
-      secondary: "Read the documentation",
     },
     footer: {
       product: "Product",

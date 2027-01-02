@@ -26,6 +26,7 @@ type operation struct {
 	responses     map[int][]types.Type // un tipo nil vale «nessun contenuto»
 	query         map[string]string    // nome → tipo dello schema
 	errStatus     map[int]bool
+	problemBodies map[int][]types.Type
 	todo          []todoItem
 	media         map[string]bool
 	upload        map[string]bool

@@ -27123,16 +27123,8 @@
           }
         },
         "required": [
-          "application",
-          "at",
-          "change",
-          "commit",
-          "digest",
           "environment",
-          "format",
-          "request",
-          "service",
-          "version"
+          "format"
         ],
         "type": "object"
       },
@@ -37594,6 +37586,7 @@
     },
     "/api/v1/devsecops/gate": {
       "post": {
+        "description": "Richiede devsecops.gate. Con pass o warn risponde HTTP 200. Con fail risponde HTTP 409 con il codice devsecops.gate_failed e il dettaglio delle regole in reasons.",
         "operationId": "devsecops_gateDecide",
         "requestBody": {
           "content": {
@@ -37773,6 +37766,143 @@
             },
             "description": "Forbidden"
           },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "properties": {
+                    "application": {
+                      "$ref": "#/components/schemas/GateRef"
+                    },
+                    "checked_at": {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "decision_id": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "effects": {},
+                    "end": {
+                      "format": "int64",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "environment": {
+                      "type": "string"
+                    },
+                    "field": {
+                      "type": "string"
+                    },
+                    "format": {
+                      "type": "string"
+                    },
+                    "lock": {},
+                    "mode": {
+                      "type": "string"
+                    },
+                    "overridden": {
+                      "type": "boolean"
+                    },
+                    "override": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/OverrideRef"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "params": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "pos": {
+                      "format": "int64",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "problems": {},
+                    "raw_result": {
+                      "type": "string"
+                    },
+                    "reasons": {
+                      "items": {
+                        "$ref": "#/components/schemas/GateReason"
+                      },
+                      "type": "array"
+                    },
+                    "request": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/GateRef"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "result": {
+                      "type": "string"
+                    },
+                    "service": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "format": "int64",
+                      "type": "integer"
+                    },
+                    "summary": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "application",
+                    "checked_at",
+                    "code",
+                    "environment",
+                    "format",
+                    "mode",
+                    "raw_result",
+                    "reasons",
+                    "result",
+                    "status",
+                    "summary",
+                    "title",
+                    "type",
+                    "url"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
           "415": {
             "content": {
               "application/problem+json": {
@@ -37804,7 +37934,7 @@
             "description": "Errore"
           }
         },
-        "summary": "È la chiamata della pipeline: 200 con pass o warn, 409 con fail (stesso corpo)",
+        "summary": "Registra la decisione del gate per la pipeline",
         "tags": [
           "devsecops"
         ]
@@ -38760,17 +38890,9 @@
                   }
                 },
                 "required": [
-                  "application",
-                  "at",
-                  "change",
-                  "commit",
-                  "digest",
                   "environment",
                   "format",
-                  "policy",
-                  "request",
-                  "service",
-                  "version"
+                  "policy"
                 ],
                 "type": "object"
               }

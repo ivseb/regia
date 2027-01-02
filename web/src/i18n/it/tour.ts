@@ -7,6 +7,7 @@ export default {
   "tour.startHint": "Una visita in {count} passi: la storia di una richiesta, dall'idea alla produzione.",
   "tour.startButton": "Inizia la visita guidata",
   "tour.keywords": "visita guidata aiuto come funziona introduzione tour",
+  "tour.manual": "Manuale utente",
   "tour.docs": "Come si collegano le cose",
   "tour.newTab": "(documentazione, si apre in una nuova scheda)",
 

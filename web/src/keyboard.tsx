@@ -15,7 +15,8 @@ import { Dialog } from "./components/work-ui";
 import { Select } from "./components/select";
 import { OwnerUnitField, useOwnerUnit } from "./components/OwnerUnitField";
 import { ErrorNote, useSingleSubmission } from "./components/ui";
-import { useT } from "./i18n/react";
+import { useLang, useT } from "./i18n/react";
+import { manualUrl } from "./lib/manual";
 import { getLang, tr } from "./i18n/core";
 import type { Key } from "./i18n/core";
 import {
@@ -75,6 +76,8 @@ function Kbd({ children }: { children: string }) {
 
 export function ShortcutsPanel({ onClose, allowed }: { onClose: () => void; allowed: ReadonlySet<string> }) {
   const t = useT();
+  const lang = useLang();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const go = GO_KEYS.filter((g) => allowed.has(g.to) || (g.to === "/time" && allowed.has("/time/report")));
   return (
     <Dialog title={t("keyboard.help.title")} onClose={onClose} wide>
@@ -96,6 +99,15 @@ export function ShortcutsPanel({ onClose, allowed }: { onClose: () => void; allo
           >
             {t("tour.startButton")}
           </button>
+          <a
+            href={manualUrl(pathname, lang)}
+            target="_blank"
+            rel="noreferrer noopener"
+            className="text-[13px] text-accent underline"
+          >
+            {t("tour.manual")}
+            <span className="sr-only"> {t("tour.newTab")}</span>
+          </a>
           <a
             href={DOCS_COME_FUNZIONA}
             target="_blank"

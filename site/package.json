@@ -7,10 +7,16 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "check": "node check-links.mjs",
-    "test": "node build.mjs && node check-links.mjs"
+    "check": "node check-links.mjs && node check-portal.mjs",
+    "test": "npm run build && npm run check",
+    "release": "node build.mjs --schema --pdf"
   },
   "dependencies": {
-    "marked": "^15.0.0"
+    "marked": "^15.0.0",
+    "typescript": "^5.9.3"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.1"
   }
 }

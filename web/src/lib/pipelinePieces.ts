@@ -4,7 +4,7 @@
 export type System = "github" | "gitea" | "gitlab" | "jenkins" | "azure" | "bitbucket" | "circleci" | "altro" | "curl";
 
 const CHOICE = "regia.pipeline.sistema";
-export const PIPELINE_DOCS = "https://ivseb.github.io/regia/documentazione/integrazione-pipeline/";
+export const PIPELINE_DOCS = "https://ivseb.github.io/regia/documentazione/pipeline-integration/";
 
 // Nomi di prodotto (gli ultimi due si traducono).
 export const SYSTEMS: { k: System; name: string | null }[] = [

@@ -1,0 +1,132 @@
+{
+  "headers": ["Quando", "Effetto"],
+  "title": "Come si decide",
+  "discovery": [
+    "Un lettore entra nella Discovery",
+    "Può consultare il materiale condiviso e fare domande se l’AI è attiva.",
+    "Un collaboratore prepara una proposta",
+    "Può modificare il documento e creare bozze. Per inviarle occorre la facoltà di pubblicare.",
+    "Il titolare revoca l’invito",
+    "Verifica l’elenco dei partecipanti e gli eventuali diritti derivanti da gruppi o unità."
+  ],
+  "demand": [
+    "Lo sponsor ha già firmato il budget in modalità Insieme",
+    "Il passo corrispondente è coperto. Se serve anche il comitato, la richiesta aspetta la sua decisione.",
+    "La persona incaricata cambia",
+    "Chi amministra l’iter può riassegnare il passo con una motivazione. Il registro conserva vecchio e nuovo destinatario.",
+    "Una prescrizione è accettata",
+    "Diventa un requisito da seguire durante il progetto."
+  ],
+  "portfolio": [
+    "La spesa cumulata supera il limite",
+    "Confronta le iniziative oltre la linea con quelle già incluse, verificando prima gli obblighi.",
+    "Una proposta anticipa una richiesta",
+    "Confronta date, capacità e richieste rinviate rispetto al piano approvato.",
+    "L’iniziativa è stata consegnata",
+    "Verifica il beneficio osservato rispetto alla previsione usata per decidere."
+  ],
+  "projects": [
+    "Un impatto richiede solo una verifica",
+    "Resta nell’analisi senza introdurre un work package di realizzazione.",
+    "Una data supera la tolleranza",
+    "Confronta la nuova previsione con la baseline e segui la richiesta di modifica prevista dal processo.",
+    "Il progetto richiede più soldi",
+    "La domanda torna al business. L’attività prosegue con il budget già disponibile fino alla decisione."
+  ],
+  "work": [
+    "Due fasi usano la stessa colonna",
+    "Leggi la fase sulla Story prima di dedurne l’avanzamento dalla sola posizione.",
+    "Lo sprint è avviato",
+    "Verifica sulla board il lavoro in corso e gli impedimenti del team.",
+    "Un membro invia la settimana",
+    "Chi approva le ore riceve una richiesta di approvazione."
+  ],
+  "finance": [
+    "Il progetto attinge da un’area",
+    "Confronta l’importo approvato con il budget assegnato a quell’area nello stesso esercizio.",
+    "Sono state registrate ore",
+    "Il costo interno dipende dalle tariffe. Per verificarlo serve la visibilità della finanza.",
+    "Il periodo è chiuso",
+    "Controlla la politica di chiusura prima di registrare una rettifica."
+  ],
+  "testing": [
+    "Il caso viene aggiornato dopo l’esecuzione",
+    "Lo storico conserva i passi eseguiti. Confronta la revisione corrente prima di ripetere il caso.",
+    "Un passo fallisce",
+    "Registra ciò che hai osservato e apri il difetto da quel passo per mantenere il collegamento.",
+    "Arriva un risultato JUnit con change",
+    "Il risultato può contribuire alla certificazione e alla valutazione del gate."
+  ],
+  "devsecops": [
+    "Una regola fallisce in modalità block senza deroga",
+    "La pipeline riceve HTTP 409 e il dettaglio delle regole. Interrompi il deploy.",
+    "La stessa regola fallisce in modalità warn",
+    "La risposta è HTTP 200 con result uguale a warn. raw_result conserva l’esito originale.",
+    "L’ambiente non ha regole",
+    "Il gate passa con mode uguale a none. Verifica che la politica sia stata configurata per la destinazione corretta."
+  ],
+  "risk": [
+    "Si registra un incidente",
+    "La classificazione dipende dai dati raccolti e dalle soglie dell’organizzazione.",
+    "Si propone una misura",
+    "Definisci titolare e scadenza, poi rivaluta il rischio residuo.",
+    "Il rischio va accettato",
+    "Controlla chi può prendere la decisione e quando è previsto il riesame."
+  ],
+  "grc": [
+    "Una voce di catalogo è da verificare",
+    "Conferma il riferimento e la sua applicabilità prima di interpretare la copertura.",
+    "Il sistema propone un’efficacia",
+    "Verifica fonte e periodo delle evidenze su cui si basa la proposta.",
+    "L’auditor segnala una lacuna",
+    "Collega la prova richiesta al controllo e al campione pertinente."
+  ],
+  "architecture": [
+    "Un servizio ha più consumatori",
+    "La modifica richiede di verificare le dipendenze in entrata e coinvolgere i rispettivi team.",
+    "Una dipendenza è esterna",
+    "Verifica il titolare del servizio e l’impegno del fornitore.",
+    "Una variante cambia una relazione",
+    "Confrontala con il catalogo prima di adottare il nuovo disegno."
+  ],
+  "knowledge": [
+    "La bozza è privata",
+    "Resta disponibile all’autore fino alla condivisione.",
+    "La pagina è un documento controllato",
+    "Segui revisione e approvazione e verifica quando è previsto il riesame.",
+    "Serve una prova di lettura",
+    "Richiedi la conferma ai destinatari e verifica le risposte per la pagina."
+  ],
+  "change": [
+    "Il piano indica una versione e un ambiente",
+    "La firma copre il perimetro dichiarato. Confrontalo con il deploy previsto.",
+    "Manca una versione per un’applicazione autorizzata",
+    "Il primo rilascio o deploy riuscito fissa la versione del singolo servizio.",
+    "Cambia la build dopo la firma",
+    "Il piano richiede riesame. Controlla la revisione corrente prima di interrogare il gate."
+  ],
+  "continuity": [
+    "Un’applicazione serve più funzioni",
+    "Per gli obiettivi richiesti conta la BIA approvata più stringente.",
+    "Il tempo dichiarato supera quello richiesto",
+    "La scheda segnala un’incoerenza. Segui anche le dipendenze più lente.",
+    "Il fornitore gestisce un servizio critico",
+    "Confronta l’impegno contrattuale con il tempo richiesto dalla funzione."
+  ],
+  "ai": [
+    "Il modulo è spento o il budget termina",
+    "Le attività ordinarie restano disponibili senza l’assistente.",
+    "La risposta contiene collegamenti",
+    "Apri la fonte nel tuo perimetro e controlla che i dati siano aggiornati.",
+    "La proposta modifica un elemento",
+    "Confronta il cambiamento con il valore attuale prima di confermare."
+  ],
+  "platform": [
+    "Una modifica richiede doppia firma",
+    "Un secondo responsabile deve approvarla prima che entri in vigore.",
+    "Si aggiorna un questionario tramite un’azione pronta",
+    "Le valutazioni già aperte conservano le domande originali. Le nuove usano il questionario aggiornato.",
+    "Si interviene d’ufficio",
+    "Il registro conserva la motivazione e l’intervento amministrativo."
+  ]
+}

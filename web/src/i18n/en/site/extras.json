@@ -1,0 +1,31 @@
+{
+  "ready": "Before you start",
+  "setup": "For an empty instance, read the single-use code in a private terminal. Open Regia locally or via HTTPS and create the first organisation within an hour. Alternatively, follow the command-line steps below.",
+  "versions": "Documentation by version",
+  "archive": "Open documentation shipped with each release. This site follows the main branch and may describe later changes.",
+  "gateTitle": "Trace a release gate",
+  "gateSteps": [
+    "The pipeline identifies application, version and environment.",
+    "The server checks access and decodes the request.",
+    "The module resolves rules and records the decision.",
+    "The pipeline receives the result and reasons. The certificate retains evidence."
+  ],
+  "workflow": "From request to production",
+  "docsIntro": "Select a stage to see who is involved, what moves to the next step and which rule might stop progress.",
+  "scenario": "Try a portfolio decision",
+  "simulation": "In this exercise the area budget is €100,000. Change the selected requests and check what is left. We use the upper estimate for each request.",
+  "items": ["Remote account opening", "Virtual cards for young customers", "Instant transfers in the app"],
+  "remaining": "Left",
+  "over": "Over budget",
+  "toc": "Contents",
+  "start": "First steps",
+  "integration": "Download integration endpoints only",
+  "process": "Tasks and responsibilities",
+  "example": "Examples and rules",
+  "play": "Open the demo",
+  "guide": "Detailed instructions",
+  "modules": "Code modules",
+  "moduleLead": "Explore entities, flows, permissions and entry points by area. Table names link to the PostgreSQL schema. Module notes are in Italian.",
+  "constraints": "Constraints",
+  "indexes": "Indexes"
+}

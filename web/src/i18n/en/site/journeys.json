@@ -1,0 +1,21 @@
+{
+  "cio": ["IT leadership", "Which investments are consuming budget without the expected progress?"],
+  "pmo": ["PMO", "Which requests fit the plan without exceeding capacity?"],
+  "demand": ["Demand manager", "How can I turn a vague need into a request ready for approval?"],
+  "pm": ["Project manager", "Which work packages put the next milestone at risk?"],
+  "engineering": ["Engineering lead", "What is missing from this release?"],
+  "ciso": ["CISO", "Which vulnerabilities affect our live services?"],
+  "compliance": ["Risk and compliance", "How do I connect an incident to controls and recovery plans?"],
+  "audit": ["Auditor", "How do I trace an approval to evidence for a deployed version?"],
+  "architect": ["Enterprise architect", "Who needs to know when a shared service changes?"],
+  "cfo": ["Finance and controlling", "How much is left for new requests after existing commitments?"],
+  "admin": ["Administrator", "How do I onboard a department with the right access?"],
+  "sdlc": ["Software lifecycle", "Trace a requirement from request to acceptance evidence and release."],
+  "investment": ["IT investments", "Compare scenarios and budgets before the meeting. Track costs after approval."],
+  "regulated": ["Regulated processes", "Check responsibilities and revisions before authorising change."],
+  "evidence": ["Audit evidence", "Follow a sample back to its certificate and approved document."],
+  "supply": ["Software supply chain", "Identify exposed services, inspect the version and assign treatment."],
+  "modernisation": ["Application modernisation", "Compare a variant with live dependencies and plan the transition."],
+  "tools": ["Team tools", "Connect time, tests and releases to the same initiative."],
+  "intelligence": ["AI adoption", "Define scope, verify sources and share conclusions."]
+}

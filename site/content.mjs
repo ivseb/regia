@@ -164,7 +164,7 @@ export const it = {
       title: "E dopo",
       items: [
         ["Esercizio, backup e aggiornamenti", "operations", "`regia backup`, `regia restore`, `regia doctor`, rotazione delle chiavi, aggiornamento."],
-        ["Variabili d'ambiente", "development/esercizio", "Tutte le variabili `REGIA_*`: indirizzo, cartella dati, SMTP, OIDC, backup."],
+        ["Variabili d'ambiente", "configuration", "Tutte le variabili `REGIA_*`: indirizzo, cartella dati, SMTP, OIDC, backup."],
         ["Importare da Jira, YouTrack e CSV", "import", "Esportare, mappare, provare e importare."],
         ["Connettori DevSecOps", "devsecops-github", "GitHub, GitLab, Gitea e l'API di push."],
       ],
@@ -178,7 +178,7 @@ export const it = {
   docsIndex: {
     title: "Documentazione",
     description: "Guide per installare, gestire e collegare Regia, e note tecniche per chi sviluppa.",
-    lead: "La documentazione è scritta nel repository, accanto al codice, e questo sito la mostra così com'è.",
+    lead: "Parti dal tuo obiettivo. Apri una procedura, verifica una regola o consulta il contratto di un’API.",
     handsOn: "Guide pratiche",
     handsShort: "Pratiche",
     handsText: "Dalle interviste alla produzione in 13 capitoli con 13 video sottotitolati e il caso illustrato di Voltaria.",
@@ -387,11 +387,11 @@ export const en = {
       title: "What next",
       items: [
         ["Operations, backup and upgrades", "operations", "`regia backup`, `regia restore`, `regia doctor`, key rotation, upgrading."],
-        ["Environment variables", "development/esercizio", "All the `REGIA_*` variables: address, data folder, SMTP, OIDC, backup."],
+        ["Environment variables", "configuration", "All the `REGIA_*` variables: address, data folder, SMTP, OIDC, backup."],
         ["Importing from Jira, YouTrack and CSV", "import", "Export, map, preview and import."],
         ["DevSecOps connectors", "devsecops-github", "GitHub, GitLab, Gitea and the push API."],
       ],
-      docsNote: "Documentation is currently in Italian.",
+      docsNote: "Language of the guides. ",
     },
     systemd: {
       title: "In production without Docker",
@@ -400,9 +400,9 @@ export const en = {
   },
   docsIndex: {
     title: "Documentation",
-    description: "Documentation is currently in Italian: guides to install, run and connect Regia, and technical notes for developers.",
-    lead: "Documentation is currently in Italian.",
-    leadMore: "It is written in the repository, next to the code, and this site shows it as it is. The pages below open the Italian version, except the hands-on guides, which are also in English.",
+    description: "User manual, functional reference, administration and developer guides for Regia.",
+    lead: "Language of the guides. ",
+    leadMore: "The manual and functional overview are available in English. In-depth administration guides and source comments are in Italian.",
     handsOn: "Hands-on guides",
     handsShort: "Hands-on",
     handsText: "Follow an idea from interviews to production in 13 chapters with 13 captioned videos and the illustrated Voltaria case study.",

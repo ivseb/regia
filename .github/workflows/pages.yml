@@ -9,6 +9,9 @@ on:
     paths:
       - "site/**"
       - "docs/**"
+      - "web/src/**"
+      - "scripts/schema/**"
+      - "migrations/**"
       - "cmd/**"
       - "internal/**"
       - "scripts/godocs/**"
@@ -27,13 +30,15 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       # Video e immagini delle guide nuovi o rigenerati stanno in Git LFS (.gitattributes). La banda
       # LFS di GitHub è limitata: gli oggetti restano in cache tra un giro e l'altro e si scaricano
       # solo quelli cambiati.
       - uses: actions/checkout@v4
+        with:
+          fetch-tags: true
 
       - name: Elenco degli oggetti LFS
         run: git lfs ls-files --long | cut -d' ' -f1 | sort > .lfs-objects
@@ -57,21 +62,30 @@ jobs:
         working-directory: site
         run: npm ci
 
-      - name: Build
-        working-directory: site
-        run: node build.mjs
-
-      # Documentazione dei pacchetti Go: va generata dopo la build, che svuota site/dist.
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
 
-      - name: Documentazione dei pacchetti Go
-        run: go run ./scripts/godocs -out site/dist/reference/go
-
-      - name: Controllo dei link interni
+      - name: Browser per manuali e verifiche
         working-directory: site
-        run: node check-links.mjs
+        run: npx playwright install --with-deps --only-shell chromium
+
+      - name: Sito, schema e manuali
+        working-directory: site
+        env:
+          REGIA_PG_BIN: /usr/lib/postgresql/16/bin
+        run: |
+          if [ ! -x "$REGIA_PG_BIN/postgres" ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends postgresql-16
+          fi
+          npm run release
+
+      - name: Collegamenti, contratti, navigazione e accessibilità
+        working-directory: site
+        env:
+          STRICT_ANCHORS: "1"
+        run: npm run check
 
       - uses: actions/upload-pages-artifact@v3
         with:

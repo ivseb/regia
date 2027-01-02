@@ -11,6 +11,8 @@ import (
 func (w *walker) writeProtocol(call *ast.CallExpr, fn *types.Func) bool {
 	a := call.Args
 	switch qualified(fn) {
+	case sharedPath + ".WriteProblemBody":
+		w.problemBody(call)
 	case sharedPath + ".WriteJSONFile":
 		_, id := w.s.callee(call)
 		w.record(call, http.StatusOK, w.s.info.Instances[id].TypeArgs.At(0))
@@ -104,4 +106,18 @@ func (w *walker) marshaledTypes(e ast.Expr) []types.Type {
 		}
 	}
 	return out
+}
+
+// Alcuni errori conservano i dati di dominio oltre ai campi comuni di Problem.
+func (w *walker) problemBody(call *ast.CallExpr) {
+	code, ok := w.s.constInt(call.Args[1])
+	if !ok {
+		w.todo(call, "stato HTTP del problema non costante")
+		return
+	}
+	if w.op.problemBodies == nil {
+		w.op.problemBodies = make(map[int][]types.Type)
+	}
+	w.op.errStatus[code] = true
+	w.op.problemBodies[code] = appendType(w.op.problemBodies[code], w.s.info.TypeOf(call.Args[2]))
 }

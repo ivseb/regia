@@ -21,11 +21,12 @@ import (
 const destination = "internal/platform/db/schema"
 
 func main() {
+	reference := flag.String("reference", "", "file JSON con vincoli, indici e RLS per il sito")
 	check := flag.Bool("check", false, "confronta il catalogo senza scrivere")
 	bin := flag.String("pg-bin", os.Getenv("REGIA_PG_BIN"), "cartella dei binari di PostgreSQL 16")
 	flag.Parse()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
-	err := run(ctx, *bin, *check)
+	err := run(ctx, *bin, *check, *reference)
 	cancel()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -33,8 +34,8 @@ func main() {
 	}
 }
 
-func run(ctx context.Context, bin string, check bool) error {
-	tables, err := migrate(ctx, bin)
+func run(ctx context.Context, bin string, check bool, reference string) error {
+	tables, err := migrate(ctx, bin, reference)
 	if err != nil {
 		return err
 	}
@@ -54,7 +55,7 @@ func run(ctx context.Context, bin string, check bool) error {
 }
 
 // La directory nuova impedisce di collegarsi a un'istanza già avviata.
-func migrate(ctx context.Context, bin string) (tables []table, err error) {
+func migrate(ctx context.Context, bin, reference string) (tables []table, err error) {
 	dir, err := os.MkdirTemp("", "regia-schema-")
 	if err != nil {
 		return nil, err
@@ -79,6 +80,11 @@ func migrate(ctx context.Context, bin string) (tables []table, err error) {
 	defer pool.Close()
 	if _, err := db.Migrate(ctx, pool, migrations.FS, log); err != nil {
 		return nil, err
+	}
+	if reference != "" {
+		if err := writeReference(ctx, pool, reference); err != nil {
+			return nil, err
+		}
 	}
 	return readTables(ctx, pool)
 }

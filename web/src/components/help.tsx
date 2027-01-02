@@ -32,7 +32,7 @@ export const TERMS = [
 export type TermKey = (typeof TERMS)[number];
 
 /** La pagina della documentazione con lo schema degli oggetti e il glossario (docs/how-it-works.md). */
-export const DOCS_COME_FUNZIONA = "https://ivseb.github.io/regia/documentazione/come-funziona/";
+export const DOCS_COME_FUNZIONA = "https://ivseb.github.io/regia/documentazione/how-it-works/";
 
 /** Posizione `fixed` sotto (o sopra) l'ancora, dentro i margini dello schermo. */
 function placeNear(anchor: DOMRect, w: number, h: number) {

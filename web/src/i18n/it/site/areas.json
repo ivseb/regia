@@ -1,0 +1,242 @@
+{
+  "discovery": {
+    "name": "Discovery",
+    "goal": "Dalle interviste a una proposta condivisa",
+    "lead": "Riunisci incontri, documenti e ipotesi prima di impegnare un team. Conserva il legame tra le evidenze e le richieste che ne nascono.",
+    "actors": "Titolare, lettore, collaboratore, collaboratore con facoltà di pubblicare.",
+    "rule": "All’inizio il materiale è visibile al titolare e agli amministratori. Pubblicare richiede anche i diritti nella destinazione. L’apertura amministrativa di una Discovery altrui resta nel registro.",
+    "example": "Dalle chiamate sullo stato delle pratiche emergono due piste. Prepara una richiesta per le notifiche e tieni in sospeso quella per il portale.",
+    "steps": [
+      "In Personale apri Discovery, scegli Nuova Discovery e descrivi il problema.",
+      "Aggiungi i file, controlla il nome e invita i partecipanti indicando il ruolo.",
+      "Raccogli gli incontri, confronta le piste e prepara la bozza della richiesta scelta."
+    ],
+    "result": "Controlla nella Discovery quale pista ha generato la bozza e chi può pubblicarla.",
+    "issue": "Se manca il comando di creazione, verifica il modulo e le restrizioni di Configurazione → Discovery."
+  },
+  "demand": {
+    "name": "Richieste e approvazioni",
+    "goal": "Scopri a chi tocca decidere",
+    "lead": "Dal portale alla firma dello sponsor, segui la fase di ogni richiesta, i pareri attesi e il lavoro che ne deriva.",
+    "actors": "Richiedente, demand manager, team valutatori e sponsor.",
+    "rule": "Il processo definisce le condizioni per cambiare fase. Gli impatti che richiedono un intervento alimentano il piano. Una semplice verifica non genera lavoro di realizzazione.",
+    "example": "Per introdurre bonifici istantanei servono modifiche all’app e un parere di Sicurezza. Separa chi stima il lavoro da chi valuta il rischio.",
+    "steps": [
+      "Dal portale scegli Nuova richiesta, indica bisogno, beneficio e scadenza, poi invia.",
+      "In «Da fare» prendi in carico la richiesta. In Analisi indica le applicazioni e distingui verifiche e interventi.",
+      "Raccogli i pareri, completa stima e sponsor, chiedi l’approvazione e verifica il passo in Percorso."
+    ],
+    "result": "Apri la stessa chiave dal portale e controlla fase, decisione e progetto collegato quando disponibile.",
+    "issue": "Se il passo è fermo, controlla pareri obbligatori, dati mancanti e sostituti prima di riassegnarlo."
+  },
+  "portfolio": {
+    "name": "Portafoglio",
+    "goal": "Quali iniziative entrano nel budget?",
+    "lead": "Confronta valore, costo e scadenze nella graduatoria. Prova uno scenario prima della seduta e misura i benefici dopo la consegna.",
+    "actors": "PMO, demand manager, organo di governo e finanza.",
+    "rule": "La linea di taglio mette in evidenza le richieste finanziabili. Lo scenario permette di provare spostamenti separatamente dal piano approvato. Le scadenze obbligatorie incidono sulle priorità.",
+    "example": "Voltaria confronta 15 richieste da 9,5 milioni con 6 milioni disponibili. Anticipare il pagamento a rate può far slittare un’altra iniziativa.",
+    "steps": [
+      "Apri la graduatoria e confronta punteggio, stima e costo cumulato.",
+      "In cabina di portafoglio prepara uno scenario e varia le priorità.",
+      "Confronta con il piano approvato, poi verifica sulla roadmap scadenze e carico dei team."
+    ],
+    "result": "Annota quali richieste cambiano posizione rispetto alla linea e quale capacità occorre per realizzarle.",
+    "issue": "Se il costo rientra ma le date slittano, controlla dipendenze, disponibilità e calendario dei team."
+  },
+  "projects": {
+    "name": "Progetti e programmi",
+    "goal": "Individua gli scostamenti dal piano",
+    "lead": "Confronta milestone, lavoro completato e spesa con il piano approvato. Risali dal progetto ai work package e alle responsabilità dei team.",
+    "actors": "Project manager, responsabili dei work package, verificatore e sponsor.",
+    "rule": "La baseline conserva il piano approvato. Le tolleranze determinano quando riesaminare uno scostamento. Le fasi protette richiedono le firme e le verifiche previste.",
+    "example": "Su PRJ-16 Voltaria ha speso 324 mila euro su 650 mila con l’8% di avanzamento. Verifica quali costi sono anticipati prima di ripianificare.",
+    "steps": [
+      "Apri il progetto dalla richiesta approvata e verifica sponsor e budget.",
+      "Nel piano confronta date, milestone e baseline. Controlla il responsabile di ciascun work package.",
+      "Apri il dettaglio dello scostamento e confronta lavoro, ore e fatture con il piano."
+    ],
+    "result": "Verifica la data prevista della prossima milestone e le decisioni ancora necessarie.",
+    "issue": "Se una fase non si chiude, controlla documenti richiesti, copertura delle firme e indipendenza del verificatore."
+  },
+  "work": {
+    "name": "Lavoro dei team",
+    "goal": "Dalla richiesta alla Story",
+    "lead": "Organizza backlog, sprint e ore sulla stessa catena di lavoro. Chi gestisce il progetto può seguire i progressi dalla scheda.",
+    "actors": "Responsabile del team, membri dello spazio e approvatore delle ore.",
+    "rule": "Le colonne della board possono raggruppare più fasi. I limiti WIP riguardano il lavoro in corso. L’invio delle ore apre un’approvazione distinta dalla chiusura delle Story.",
+    "example": "Il team e-commerce divide l’Epic in simulatore della rata, scelta del pagamento e gestione dell’esito.",
+    "steps": [
+      "Trova l’Epic nel backlog e collega le Story da pianificare.",
+      "Sposta le Story nello sprint, avvialo e aggiorna la board durante il lavoro.",
+      "Nel foglio settimanale registra le ore sulle Story e invia per approvazione."
+    ],
+    "result": "Controlla lo stato dello sprint e separatamente l’esito dell’invio delle ore.",
+    "issue": "Se manca una Story, verifica spazio, sprint, filtri della board e fasi associate alle colonne."
+  },
+  "finance": {
+    "name": "Budget e costi",
+    "goal": "Quanto resta da investire?",
+    "lead": "Segui il budget dell’anno fino alla singola iniziativa. Confronta approvato, ordinato, speso e quanto resta in ogni area.",
+    "actors": "Finanza, responsabile dell’area, sponsor e project manager.",
+    "rule": "La fonte di finanziamento collega il progetto al budget dell’area. Le tariffe trasformano le ore in costi interni visibili alla finanza. Le chiusure limitano le registrazioni nel periodo.",
+    "example": "Un progetto appare approvato senza un’area. Verifica la fonte prima di trasferire altri soldi alla divisione.",
+    "steps": [
+      "Seleziona l’esercizio e confronta il budget dell’anno con le assegnazioni alle aree.",
+      "Apri il budget del progetto e verifica da quale area attinge.",
+      "Controlla ordini e fatture del periodo e confronta lo speso con l’approvato."
+    ],
+    "result": "Riapri l’area e verifica quanto resta dopo le registrazioni.",
+    "issue": "Se un importo non compare, controlla esercizio, periodo, area e visibilità dei costi per il ruolo."
+  },
+  "testing": {
+    "name": "Test e collaudi",
+    "goal": "Risali dal difetto al passo fallito",
+    "lead": "Prepara casi riutilizzabili, esegui il ciclo sulla versione giusta e ritrova il risultato nella certificazione.",
+    "actors": "QA, collaudatore, sviluppatore e responsabile del rilascio.",
+    "rule": "Il piano raccoglie i casi. Il ciclo registra l’esecuzione su versione e ambiente. La copertura e l’esito sono informazioni distinte.",
+    "example": "Durante il pagamento a rate la risposta della finanziaria non viene letta al terzo passo. Dal passo fallito nasce WEB-10.",
+    "steps": [
+      "Nel piano scrivi precondizioni, passi ed esito atteso del caso.",
+      "Crea il ciclo per versione e ambiente e aggiungi il caso dalla revisione corretta.",
+      "Esegui i passi, registra l’esito effettivo e apri il difetto dal passo fallito."
+    ],
+    "result": "Riapri il ciclo dal rilascio e segui il collegamento al difetto.",
+    "issue": "Se il ciclo non è quello atteso, ricontrolla applicazione, versione, ambiente e change."
+  },
+  "devsecops": {
+    "name": "DevSecOps e rilasci",
+    "goal": "Cosa blocca il rilascio?",
+    "lead": "Collega esiti della pipeline, SBOM, vulnerabilità e collaudi alla versione da distribuire. Leggi i motivi della decisione prima del deploy.",
+    "actors": "Responsabile del rilascio, sicurezza operativa e identità tecnica della pipeline.",
+    "rule": "Ogni regola produce pass, warn o fail. Conta il risultato peggiore. In modalità warn un fail diventa un avviso. La pipeline chiede la decisione effettiva prima del deploy.",
+    "example": "Una vulnerabilità critica con correzione disponibile ferma la versione in produzione se la relativa regola è bloccante.",
+    "steps": [
+      "In Rilasci individua versione, applicazione e destinazione.",
+      "Consulta l’anteprima del gate e apri il motivo della regola non soddisfatta.",
+      "Dopo la correzione invia i nuovi risultati e fai interrogare il gate alla pipeline."
+    ],
+    "result": "Verifica esito, versione e identificativo della nuova decisione nella storia.",
+    "issue": "Se l’esito sorprende, confronta modalità dell’ambiente, versione analizzata e deroghe valide. L’anteprima non autorizza il deploy."
+  },
+  "risk": {
+    "name": "Rischi e incidenti",
+    "goal": "Dall’incidente al trattamento del rischio",
+    "lead": "Ricostruisci l’accaduto, identifica le applicazioni coinvolte e assegna il trattamento a chi può intervenire.",
+    "actors": "Incident manager, risk manager e responsabile dell’applicazione.",
+    "rule": "La valutazione usa le scale configurate per probabilità e impatto. La classificazione dell’incidente e il trattamento del rischio restano decisioni distinte.",
+    "example": "Dopo un’interruzione al checkout, documenta il disservizio e valuta il rischio che si ripeta durante il prossimo picco.",
+    "steps": [
+      "Registra l’incidente e indica tempi, servizi e applicazioni coinvolti.",
+      "Apri il rischio e valuta impatto e probabilità con la matrice dell’organizzazione.",
+      "Indica responsabile, misura di trattamento e data di riesame."
+    ],
+    "result": "Ritrova il rischio nel registro e verifica la prossima azione del responsabile.",
+    "issue": "Se la classe non è quella prevista, verifica le soglie in configurazione e prova una soglia prima di modificarla."
+  },
+  "grc": {
+    "name": "Conformità e audit",
+    "goal": "Come dimostri che un controllo funziona?",
+    "lead": "Collega requisiti, controlli ed evidenze del lavoro quotidiano. L’auditor può esaminare le prove nel proprio spazio.",
+    "actors": "Responsabile del controllo, compliance officer e auditor.",
+    "rule": "I cataloghi iniziali richiedono verifica. Le evidenze alimentano la valutazione del controllo. La copertura di un requisito non certifica la conformità dell’organizzazione.",
+    "example": "Per un controllo sui rilasci, esamina la certificazione di una change del campione e la prova del collaudo.",
+    "steps": [
+      "In Conformità seleziona il riferimento e individua i controlli associati.",
+      "Apri un controllo e risali dalla prova alla registrazione originale.",
+      "Dallo spazio dell’auditor verifica il campione e chiedi le evidenze mancanti."
+    ],
+    "result": "Verifica che prova, periodo e applicazione coincidano con il campione.",
+    "issue": "Se la prova manca, controlla il perimetro del controllo, la fonte e i diritti di lettura."
+  },
+  "architecture": {
+    "name": "Architettura enterprise",
+    "goal": "Chi dipende da questa applicazione?",
+    "lead": "Esplora capacità, applicazioni e servizi. Confronta una variante con il catalogo prima di modificare le dipendenze.",
+    "actors": "Enterprise architect, responsabile applicativo e team tecnico.",
+    "rule": "La mappa segue i collegamenti del catalogo. Una variante consente di confrontare una soluzione proposta con la situazione registrata.",
+    "example": "Prima di sostituire il servizio pagamenti, individua le applicazioni che lo chiamano e i team da coinvolgere.",
+    "steps": [
+      "Dal catalogo apri l’applicazione e controlla titolare e servizi.",
+      "In Mappa segui le dipendenze in entrata e in uscita.",
+      "Genera un diagramma C4 e confronta la variante con il catalogo."
+    ],
+    "result": "Verifica che i sistemi consumatori siano visibili e che la direzione dei collegamenti sia corretta.",
+    "issue": "Una mappa incompleta può dipendere da relazioni mancanti. Verifica prima la scheda del servizio."
+  },
+  "knowledge": {
+    "name": "Documenti e conoscenza",
+    "goal": "Quale versione ha letto il team?",
+    "lead": "Prepara una bozza privata, chiedi una revisione e raccogli le conferme di lettura sulla pagina pubblicata.",
+    "actors": "Autore, revisore, approvatore e destinatari.",
+    "rule": "Finché è privata, la bozza è visibile all’autore. La condivisione segue i permessi dello spazio. La conferma di lettura è distinta dall’approvazione del documento.",
+    "example": "Pubblica la procedura di ripristino e verifica quali membri del team l’hanno letta prima della prova.",
+    "steps": [
+      "In Documenti crea una bozza privata e scegli un modello.",
+      "Controlla lo spazio di destinazione e condividi la pagina dopo la revisione prevista.",
+      "Chiedi conferma di lettura ai destinatari e riapri la pagina per verificarla."
+    ],
+    "result": "Confronta le versioni e verifica quali persone devono ancora confermare.",
+    "issue": "Se un destinatario non trova la pagina, verifica che sia condivisa e che abbia accesso allo spazio."
+  },
+  "change": {
+    "name": "Change Management",
+    "goal": "Cosa copre la firma sul change?",
+    "lead": "Confronta il perimetro autorizzato con le versioni distribuite. Mantieni la storia delle revisioni anche quando il piano cambia.",
+    "actors": "Change manager, CAB e responsabile del rilascio.",
+    "rule": "Una modifica a perimetro, finestra, rischio, istruzioni o rollback richiede una nuova decisione. La firma precedente resta nello storico e perde validità per il gate.",
+    "example": "Un change comprende portale 3.10 e motore 7.6. Sostituire il motore con la 7.7 cambia il perimetro autorizzato.",
+    "steps": [
+      "Apri il change e verifica applicazioni, servizi, versioni e ambienti nel perimetro.",
+      "Confronta la revisione con il piano. Se il perimetro cambia, riporta in preparazione e chiedi una nuova decisione.",
+      "Dopo il deploy confronta i rilasci effettivi con quelli autorizzati."
+    ],
+    "result": "Controlla nella cronologia la revisione firmata e la versione effettivamente rilasciata.",
+    "issue": "Se la firma è visibile ma il gate blocca, cerca una richiesta di riesame e verifica versione e ambiente."
+  },
+  "continuity": {
+    "name": "Continuità operativa",
+    "goal": "Un servizio lento può fermare la ripartenza?",
+    "lead": "Confronta i tempi richiesti dalle funzioni aziendali con quelli dichiarati da applicazioni, dipendenze e fornitori.",
+    "actors": "Responsabile della continuità, responsabile applicativo e risk manager.",
+    "rule": "La BIA definisce le esigenze della funzione. Il grafo consente di individuare dipendenze con tempi di ripristino incompatibili. Le soglie di riesame sono configurabili.",
+    "example": "L’home banking deve ripartire entro un’ora ma dipende da un servizio che ne richiede 24.",
+    "steps": [
+      "In Architettura apri Continuità e individua una funzione senza BIA.",
+      "Registra l’impatto nel tempo e confronta gli obiettivi con i tempi dichiarati dalle applicazioni.",
+      "Segui le incoerenze lungo le dipendenze e pianifica un test di ripristino."
+    ],
+    "result": "Verifica i tempi misurati dal test rispetto all’obiettivo della funzione.",
+    "issue": "Se manca la scheda, verifica l’attivazione del modulo e la preparazione della continuità."
+  },
+  "ai": {
+    "name": "Assistente AI",
+    "goal": "Trova le fonti dietro una risposta",
+    "lead": "Interroga i dati a cui hai accesso, confronta elementi e controlla le modifiche proposte prima di confermarle.",
+    "actors": "Utente abilitato, amministratore e responsabile del budget AI.",
+    "rule": "L’AI è facoltativa. Le letture rispettano i permessi della persona. Le chiamate sono registrate e soggette al budget. Le modifiche proposte richiedono conferma.",
+    "example": "Prima di una seduta confronta due richieste simili e verifica i riferimenti citati nel riassunto.",
+    "steps": [
+      "Apri un elemento e scegli Chiedi all’assistente, oppure seleziona fino a otto elementi e scegli Parliamone.",
+      "Chiedi di confrontare costi e scadenze e apri i collegamenti nella risposta.",
+      "Confronta le proposte con le fonti e conferma solo le modifiche desiderate."
+    ],
+    "result": "Riapri l’elemento e controlla i campi modificati.",
+    "issue": "Se l’assistente non risponde, verifica attivazione, fornitore e budget residuo con l’amministratore."
+  },
+  "platform": {
+    "name": "Piattaforma e accessi",
+    "goal": "Chi può vedere e modificare i dati?",
+    "lead": "Configura ruoli, moduli e processi per organizzazione. Controlla le modifiche sensibili e ricostruisci le decisioni nel registro.",
+    "actors": "Amministratore dell’organizzazione, responsabile della configurazione e secondo firmatario.",
+    "rule": "Il server verifica i permessi. L’intervento amministrativo oltre il ruolo ordinario richiede motivazione e traccia. L’apertura di una richiesta riservata altrui è registrata senza chiedere il motivo.",
+    "example": "Un nuovo collega deve poter inviare richieste dal portale senza amministrare i processi.",
+    "steps": [
+      "In Configurazione controlla l’organizzazione e i moduli attivi.",
+      "In Persone verifica appartenenza e ruoli. Usa la simulazione per osservare il portale.",
+      "Esci dalla simulazione e controlla le modifiche nel registro di configurazione."
+    ],
+    "result": "Verifica che il collega trovi le azioni previste e che la sessione sia tornata al profilo iniziale.",
+    "issue": "Se il menu è diverso, verifica organizzazione corrente, ruolo, gruppo ed eventuale scadenza dell’accesso."
+  }
+}

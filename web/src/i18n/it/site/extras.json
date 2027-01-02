@@ -1,0 +1,31 @@
+{
+  "ready": "Prima di iniziare",
+  "setup": "Per un’istanza vuota, leggi il codice monouso da un terminale riservato. Apri Regia in locale o tramite HTTPS e crea la prima organizzazione entro un’ora. In alternativa usa la procedura da terminale indicata sotto.",
+  "versions": "Documentazione per versione",
+  "archive": "Apri i documenti del codice distribuito con ciascuna versione. Il sito segue il ramo principale e può descrivere modifiche successive.",
+  "gateTitle": "Traccia del gate di rilascio",
+  "gateSteps": [
+    "La pipeline identifica applicazione, versione e ambiente.",
+    "Il server controlla l’accesso e decodifica l’invio.",
+    "Il modulo risolve le regole e registra la decisione.",
+    "La pipeline riceve esito e motivi. La certificazione conserva le evidenze."
+  ],
+  "workflow": "Dalla richiesta alla produzione",
+  "docsIntro": "Scegli una fase per scoprire chi interviene, quali dati passano al passo successivo e quale regola può fermare il processo.",
+  "scenario": "Prova una decisione di portafoglio",
+  "simulation": "In questo esercizio il budget dell’area è di 100.000 €. Cambia le richieste selezionate e verifica quanto resta. Per il confronto usiamo il limite superiore delle stime.",
+  "items": ["Apertura del conto a distanza", "Carte virtuali per i giovani", "Bonifici istantanei nell’app"],
+  "remaining": "Resta",
+  "over": "Oltre il budget",
+  "toc": "Indice",
+  "start": "Primi passi",
+  "integration": "Scarica le sole API per integrazioni",
+  "process": "Attività e responsabilità",
+  "example": "Esempi e regole",
+  "play": "Apri la demo",
+  "guide": "Guida dettagliata",
+  "modules": "Moduli del codice",
+  "moduleLead": "Esplora per area le entità, i flussi, i permessi e i punti di ingresso. Le tabelle rimandano allo schema PostgreSQL.",
+  "constraints": "Vincoli",
+  "indexes": "Indici"
+}

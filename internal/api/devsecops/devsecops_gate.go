@@ -46,16 +46,16 @@ func (s *Server) gateRoutes(mux *http.ServeMux) {
 type gateBody struct {
 	Format string `json:"format"`
 	// Application: codice del catalogo (API-CLI) o chiave (ARC-5). Service può bastare.
-	Application string `json:"application"`
-	Service     string `json:"service"`
+	Application string `json:"application,omitempty"`
+	Service     string `json:"service,omitempty"`
 	Environment string `json:"environment"`
-	Change      string `json:"change"`
-	Request     string `json:"request"`
-	Version     string `json:"version"`
-	Commit      string `json:"commit"`
-	Digest      string `json:"digest"`
+	Change      string `json:"change,omitempty"`
+	Request     string `json:"request,omitempty"`
+	Version     string `json:"version,omitempty"`
+	Commit      string `json:"commit,omitempty"`
+	Digest      string `json:"digest,omitempty"`
 	// At: solo per l'anteprima e per l'override dalla simulazione: l'istante da simulare (RFC 3339).
-	At string `json:"at"`
+	At string `json:"at,omitempty"`
 }
 
 func (b gateBody) input() devsecops.GateInput {
@@ -78,7 +78,9 @@ func (b gateBody) testInput() (devsecops.GateInput, error) {
 	return in, nil
 }
 
-// gateDecide è la chiamata della pipeline: 200 con pass o warn, 409 con fail (stesso corpo).
+// gateDecide registra la decisione del gate per la pipeline.
+// Richiede devsecops.gate. Con pass o warn risponde HTTP 200. Con fail risponde HTTP 409
+// con il codice devsecops.gate_failed e il dettaglio delle regole in reasons.
 func (s *Server) gateDecide(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in gateBody
 	if !decodePush(w, r, &in, &in.Format) {
@@ -102,9 +104,10 @@ func (s *Server) gateDecide(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		*devsecops.GateOutcome
 	}{nil, contract.Version, out}
 	if out.Result == "fail" {
-		p := shared.CompleteProblem(r, shared.Problem{Status: http.StatusConflict, Code: "devsecops.gate_failed", Detail: out.Summary})
+		const status = http.StatusConflict
+		p := shared.CompleteProblem(r, shared.Problem{Status: status, Code: "devsecops.gate_failed", Detail: out.Summary})
 		res.Problem = &p
-		shared.WriteProblemBody(w, p.Status, res)
+		shared.WriteProblemBody(w, status, res)
 		return
 	}
 	shared.WriteJSON(w, http.StatusOK, res)

@@ -1,0 +1,132 @@
+{
+  "headers": ["When", "Outcome"],
+  "title": "Decision rules",
+  "discovery": [
+    "A reader opens the Discovery",
+    "They can consult shared material and ask questions if AI is enabled.",
+    "A contributor drafts a proposal",
+    "They can edit the document and create drafts. Sending them requires publishing rights.",
+    "The owner revokes an invitation",
+    "Check the participant list and any access through groups or units."
+  ],
+  "demand": [
+    "The sponsor already signed the budget in combined mode",
+    "The matching step is covered. If a board decision is also required, the request waits for it.",
+    "The assigned person changes",
+    "A process administrator can reassign the step with a reason. The log records both assignees.",
+    "A review condition is accepted",
+    "It becomes a requirement to follow during the project."
+  ],
+  "portfolio": [
+    "Running cost exceeds the limit",
+    "Compare requests below the line with those included, checking obligations first.",
+    "A proposal brings a request forward",
+    "Compare dates, capacity and deferred requests against the approved plan.",
+    "The initiative has been delivered",
+    "Check observed benefits against the forecast used for the decision."
+  ],
+  "projects": [
+    "An impact only needs review",
+    "It stays in analysis without adding an implementation work package.",
+    "A date exceeds tolerance",
+    "Compare the forecast with the baseline and follow the configured change process.",
+    "A project needs more money",
+    "The request returns to the business. Work continues on the existing budget pending a decision."
+  ],
+  "work": [
+    "Two stages use the same column",
+    "Inspect the Story stage before inferring progress from position alone.",
+    "The sprint starts",
+    "Review work in progress and impediments on the board.",
+    "A member submits the week",
+    "The timesheet approver receives an approval request."
+  ],
+  "finance": [
+    "The project draws from an area",
+    "Compare the approved amount with that area’s allocation in the same year.",
+    "Hours have been entered",
+    "Internal cost depends on rates. Verification requires finance visibility.",
+    "The period has closed",
+    "Review the closing policy before recording an adjustment."
+  ],
+  "testing": [
+    "A case changes after execution",
+    "History retains the steps executed. Compare the current revision before repeating the case.",
+    "A step fails",
+    "Record actual behaviour and open the defect from that step to retain the link.",
+    "A JUnit result includes a change",
+    "The result can contribute to certification and gate evaluation."
+  ],
+  "devsecops": [
+    "A rule fails in block mode without an override",
+    "The pipeline receives HTTP 409 with rule details. Stop deployment.",
+    "The same rule fails in warn mode",
+    "The response is HTTP 200 with result set to warn. raw_result retains the original outcome.",
+    "The environment has no rules",
+    "The gate passes with mode set to none. Check policy configuration for the intended target."
+  ],
+  "risk": [
+    "An incident is recorded",
+    "Classification depends on the information collected and organisational thresholds.",
+    "A measure is proposed",
+    "Set an owner and deadline, then reassess residual risk.",
+    "The risk needs acceptance",
+    "Check who can make the decision and when review is due."
+  ],
+  "grc": [
+    "A catalogue entry needs verification",
+    "Confirm the reference and applicability before interpreting coverage.",
+    "The system suggests effectiveness",
+    "Verify sources and evidence periods used in the proposal.",
+    "The auditor identifies a gap",
+    "Link the requested proof to the relevant control and sample."
+  ],
+  "architecture": [
+    "A service has several consumers",
+    "Check incoming dependencies and involve their teams before changing it.",
+    "A dependency is external",
+    "Verify ownership and supplier commitments.",
+    "A variant changes a relationship",
+    "Compare it with the catalogue before adopting the design."
+  ],
+  "knowledge": [
+    "The draft is private",
+    "It remains available to the author until shared.",
+    "The page is a controlled document",
+    "Follow review and approval, then check when reassessment is due.",
+    "Proof of reading is needed",
+    "Request confirmation and inspect responses for the page."
+  ],
+  "change": [
+    "The plan specifies a version and environment",
+    "Approval covers the stated scope. Compare it with the planned deployment.",
+    "An authorised application has no version",
+    "The first successful release or deployment fixes the version for each service.",
+    "The build changes after approval",
+    "The plan requires review. Check the current revision before querying the gate."
+  ],
+  "continuity": [
+    "An application serves several functions",
+    "The strictest approved BIA determines the targets.",
+    "Declared recovery takes longer than required",
+    "The record shows a mismatch. Follow slower dependencies too.",
+    "A supplier runs a critical service",
+    "Compare contractual commitments with the required recovery time."
+  ],
+  "ai": [
+    "AI is disabled or its budget runs out",
+    "Ordinary work remains available without the assistant.",
+    "An answer contains links",
+    "Open the source within your scope and check data freshness.",
+    "A proposal edits an item",
+    "Compare the proposed change with the current value before confirming."
+  ],
+  "platform": [
+    "A change requires two signatures",
+    "A second owner must approve it before it takes effect.",
+    "A ready action updates a questionnaire",
+    "Open reviews keep the original questions. New reviews use the updated questionnaire.",
+    "An administrator intervenes beyond ordinary rights",
+    "The log records the reason and administrative action."
+  ]
+}

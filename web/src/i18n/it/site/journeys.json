@@ -1,0 +1,24 @@
+{
+  "cio": ["Direzione IT", "Quali investimenti stanno assorbendo budget senza avanzare come previsto?"],
+  "pmo": ["PMO", "Quali richieste possono entrare nel piano senza superare la capacità dei team?"],
+  "demand": ["Demand manager", "Come arrivo da un bisogno ancora vago a una richiesta pronta per la firma?"],
+  "pm": ["Project manager", "Quali work package mettono a rischio la prossima milestone?"],
+  "engineering": ["Responsabile sviluppo", "Cosa manca per consegnare la versione concordata?"],
+  "ciso": ["CISO", "Quali vulnerabilità espongono i servizi che usiamo in produzione?"],
+  "compliance": ["Risk e compliance", "Come collego un incidente ai controlli e ai piani di ripristino?"],
+  "audit": ["Auditor", "Come risalgo da una firma alle evidenze della versione distribuita?"],
+  "architect": ["Enterprise architect", "Chi devo coinvolgere se cambia un servizio condiviso?"],
+  "cfo": ["Finanza e controllo", "Quanto resta per le nuove richieste dopo gli impegni già presi?"],
+  "admin": ["Amministratore", "Come preparo un nuovo reparto con il giusto perimetro di accesso?"],
+  "sdlc": ["Ciclo di sviluppo", "Segui un requisito dalla richiesta fino alla prova di collaudo e al rilascio."],
+  "investment": ["Investimenti IT", "Confronta ipotesi e budget prima della seduta. Segui i costi dopo la firma."],
+  "regulated": ["Processi regolamentati", "Verifica responsabilità e revisioni prima di autorizzare il change."],
+  "evidence": ["Evidenze per audit", "Parti dal campione e ritrova certificazione e documento approvato."],
+  "supply": ["Supply chain software", "Individua servizi esposti, esamina la versione e assegna il trattamento."],
+  "modernisation": [
+    "Modernizzazione applicativa",
+    "Confronta una variante con le dipendenze in uso e pianifica la transizione."
+  ],
+  "tools": ["Strumenti dei team", "Collega ore, test e rilasci alla stessa iniziativa."],
+  "intelligence": ["Adozione dell’AI", "Definisci il perimetro, controlla le fonti e condividi le conclusioni."]
+}

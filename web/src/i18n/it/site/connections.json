@@ -1,0 +1,53 @@
+{
+  "title": "Collega gli strumenti che usi già",
+  "lead": "Parti dal dato che vuoi portare in Regia. Per ogni collegamento trovi la direzione dello scambio, i permessi e la procedura di verifica nella guida tecnica.",
+  "groups": ["Accessi e dati di partenza", "Dal repository al rilascio", "Esercizio e automazioni"],
+  "identity": [
+    "Entra ID, Okta e Kanidm",
+    "Lascia al provider OIDC l’accesso e l’appartenenza ai gruppi. Definisci in Regia cosa può fare ogni gruppo."
+  ],
+  "accounts": [
+    "SCIM 2.0",
+    "Crea e sospendi le utenze dal sistema di identità aziendale. Sincronizza i gruppi per mantenere aggiornati gli accessi."
+  ],
+  "import": [
+    "Jira, YouTrack e CSV",
+    "Porta in Regia un progetto esistente da un file esportato. Se scegli di leggere via API, Regia usa il token dell’utente in sola lettura."
+  ],
+  "github": [
+    "GitHub ed Enterprise Server",
+    "Associa i repository alle applicazioni. Consulta rilasci, esiti dei controlli e deploy senza cambiare la pipeline."
+  ],
+  "gitlab": [
+    "GitLab",
+    "Collega progetti, pipeline, job e ambienti da GitLab.com o da un’istanza gestita dalla tua organizzazione."
+  ],
+  "gitea": [
+    "Gitea e Forgejo",
+    "Raccogli gli stati dei commit e gli allegati dei rilasci anche da un repository sulla rete locale."
+  ],
+  "renovate": [
+    "Renovate",
+    "Applica le regole sulle dipendenze alla configurazione del servizio e vedi quali pull request richiedono attenzione. La decisione sul merge resta al team."
+  ],
+  "junit": [
+    "JUnit XML",
+    "Invia i risultati dei test dalla pipeline. Specifica la change per includerli nella certificazione del rilascio e nel gate."
+  ],
+  "gate": [
+    "Gate di rilascio",
+    "Prima del deploy chiedi a Regia se la versione può passare. Prova la richiesta di esempio e leggi i motivi di un eventuale blocco."
+  ],
+  "snow": [
+    "ServiceNow",
+    "Leggi incidenti e change dei servizi CMDB per le metriche DORA e il gate. I dati originali restano in ServiceNow."
+  ],
+  "events": [
+    "Webhook",
+    "Avvisa altri sistemi quando una richiesta cambia fase. Ricevi eventi dai connettori per anticipare la sincronizzazione."
+  ],
+  "custom": [
+    "API per le integrazioni",
+    "Scegli un’operazione, verifica come autenticarti e scarica il contratto OpenAPI per il tuo client."
+  ]
+}

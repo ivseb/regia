@@ -1,0 +1,27 @@
+{
+  "title": "Dal primo accesso alla prova di ripristino",
+  "setup": [
+    "Preparare il primo accesso",
+    "Usa una cartella dati nuova per l’istanza iniziale. Su un’istanza già attiva, apri Gestisci organizzazioni con un account abilitato.",
+    "Controlla identificativo, lingua e valuta prima di confermare. L’identificativo dell’organizzazione è permanente.",
+    "Invita una persona del gruppo pilota. Verifica che la mail arrivi e che la persona possa accedere con il metodo previsto."
+  ],
+  "roles": [
+    "Verificare il perimetro di una persona",
+    "Apri Configurazione, poi Organizzazione e Persone. Controlla ruolo diretto, gruppi e unità.",
+    "Nella scheda verifica dove valgono i permessi e quando scadono. Per un incarico limitato a un reparto seleziona quel reparto.",
+    "Simula il portale, verifica le azioni disponibili e torna al profilo iniziale. Ripeti la prova con un membro del gruppo pilota."
+  ],
+  "process": [
+    "Provare le regole prima dell’apertura",
+    "Da Configurazione apri Inizia da qui. Scegli il modello di lavoro e verifica chi copre i ruoli richiesti.",
+    "Prova le firme sui diversi importi con il controllo di configurazione. Il riepilogo segnala ruoli mancanti senza creare richieste operative.",
+    "Ripeti il caso nell’ambiente di prova includendo i campi obbligatori del processo personalizzato. Controlla il registro dopo la conferma."
+  ],
+  "recovery": [
+    "Verificare la continuità del servizio",
+    "Individua un archivio recente e verifica la disponibilità delle chiavi richieste dalla procedura. Esegui la prova di ripristino in una destinazione separata.",
+    "Controlla l’esito di regia doctor, la risposta di /readyz e l’apertura di un allegato campione. Registra tempi ed eventuali dati mancanti.",
+    "Se /healthz risponde ma /readyz restituisce 503, verifica i collegamenti al database e la saturazione dei pool prima di riavviare il servizio."
+  ]
+}

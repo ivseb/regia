@@ -1,0 +1,242 @@
+{
+  "discovery": {
+    "name": "Discovery",
+    "goal": "Turn interviews into a shared proposal",
+    "lead": "Bring interviews, documents and hypotheses together before committing a team. Keep the evidence behind every request.",
+    "actors": "Owner, reader, contributor and contributor with publishing rights.",
+    "rule": "Initially only the owner and administrators can see the material. Publishing also requires rights at the destination. Administrative access to someone else’s Discovery is logged.",
+    "example": "Calls about case progress suggest two approaches. Prepare a notification request and put the portal idea on hold.",
+    "steps": [
+      "Open Discovery under Personal, start a new Discovery and describe the problem.",
+      "Add files, review the name and invite participants with a role.",
+      "Collect interviews, compare approaches and draft the chosen request."
+    ],
+    "result": "Check which approach produced the draft and who can publish it.",
+    "issue": "If creation is missing, check module status and restrictions in Settings → Discovery."
+  },
+  "demand": {
+    "name": "Requests and approvals",
+    "goal": "See who decides next",
+    "lead": "From submission to sponsor approval, track each request, outstanding reviews and resulting work.",
+    "actors": "Requester, demand manager, reviewers and sponsor.",
+    "rule": "The process sets conditions for each transition. Impacts requiring changes feed the plan. A review alone creates no implementation work.",
+    "example": "Instant payments need app changes and a security review. Distinguish the team estimating work from the one assessing risk.",
+    "steps": [
+      "Start a new request in the portal, state the need, benefit and deadline, then submit.",
+      "Pick it up from To do. In Analysis select applications and distinguish reviews from changes.",
+      "Collect opinions, fill in estimate and sponsor, request approval and inspect the next step in Path."
+    ],
+    "result": "Open the same key in the portal and check the stage, decision and linked project when available.",
+    "issue": "If stalled, check required reviews, missing data and substitutes before reassigning the step."
+  },
+  "portfolio": {
+    "name": "Portfolio",
+    "goal": "What fits the budget?",
+    "lead": "Compare value, cost and deadlines in the ranking. Test a scenario before the meeting and review benefits after delivery.",
+    "actors": "PMO, demand manager, governance board and finance.",
+    "rule": "The cut line shows which requests fit. Scenarios let you test changes separately from the approved plan. Mandatory deadlines affect priority.",
+    "example": "Voltaria weighs 15 requests worth €9.5 million against €6 million available. Bringing instalment payments forward may push another initiative back.",
+    "steps": [
+      "Open the ranking and compare score, estimate and running total.",
+      "Build a scenario in the portfolio control room and change priorities.",
+      "Compare with the approved plan and review deadlines and team workload on the roadmap."
+    ],
+    "result": "Record which requests cross the line and how much capacity they require.",
+    "issue": "If costs fit but dates slip, check dependencies, team availability and calendars."
+  },
+  "projects": {
+    "name": "Projects and programmes",
+    "goal": "Spot deviations from plan",
+    "lead": "Compare milestones, progress and spend with the approved plan. Trace work packages and team responsibilities back to the project.",
+    "actors": "Project manager, work package owners, verifier and sponsor.",
+    "rule": "The baseline records the approved plan. Tolerances determine when a deviation needs review. Protected stages require the configured signatures and checks.",
+    "example": "Voltaria spent €324k of €650k on PRJ-16 at 8% progress. Check which costs were paid up front before rescheduling.",
+    "steps": [
+      "Open the project from the approved request and verify sponsor and budget.",
+      "Compare dates, milestones and baseline. Check the owner of each work package.",
+      "Inspect the deviation and compare work, hours and invoices with the plan."
+    ],
+    "result": "Check the next milestone forecast and decisions still needed.",
+    "issue": "If a stage cannot close, check required documents, signature coverage and independent verification."
+  },
+  "work": {
+    "name": "Team work",
+    "goal": "From request to Story",
+    "lead": "Organise backlogs, sprints and time on a connected work plan. Project managers can follow progress directly.",
+    "actors": "Team lead, workspace members and timesheet approver.",
+    "rule": "Board columns can group multiple stages. WIP limits apply to work in progress. Submitting hours starts an approval separate from closing Stories.",
+    "example": "The commerce team splits its Epic into an instalment calculator, payment selection and response handling.",
+    "steps": [
+      "Find the Epic in the backlog and link the Stories to plan.",
+      "Move Stories to the sprint, start it and update the board as you work.",
+      "Record hours against Stories in the weekly timesheet and submit for approval."
+    ],
+    "result": "Check sprint progress and the timesheet submission separately.",
+    "issue": "If a Story is missing, check workspace, sprint, board filters and stages mapped to columns."
+  },
+  "finance": {
+    "name": "Budget and costs",
+    "goal": "How much is left to invest?",
+    "lead": "Follow the annual budget down to each initiative. Compare approved, ordered, spent and left for each area.",
+    "actors": "Finance, area owner, sponsor and project manager.",
+    "rule": "The funding source links projects to an area budget. Rates convert hours into internal costs visible to finance. Period closing restricts entries.",
+    "example": "A project was approved without an area. Check its funding source before moving more money to the division.",
+    "steps": [
+      "Select the year and compare the annual budget with area allocations.",
+      "Open the project budget and check its funding area.",
+      "Check orders and invoices for the period and compare spent with approved."
+    ],
+    "result": "Reopen the area and verify the amount left after posting.",
+    "issue": "For missing amounts check the year, period, area and cost visibility for your role."
+  },
+  "testing": {
+    "name": "Testing and acceptance",
+    "goal": "Trace a defect to the failed step",
+    "lead": "Prepare reusable cases, run a cycle against the right version and find the outcome in the release certificate.",
+    "actors": "QA, acceptance tester, developer and release manager.",
+    "rule": "Plans organise cases. Cycles record execution against a version and environment. Coverage and outcome are separate measures.",
+    "example": "The lender’s reply is lost on the third instalment payment step. The failure becomes WEB-10.",
+    "steps": [
+      "Write preconditions, steps and expected results in the test plan.",
+      "Create a cycle for the target version and environment and add the correct case revision.",
+      "Execute the steps, record actual results and create a defect from the failed step."
+    ],
+    "result": "Reopen the cycle from the release and follow the defect link.",
+    "issue": "If the cycle looks wrong, check application, version, environment and change."
+  },
+  "devsecops": {
+    "name": "DevSecOps and releases",
+    "goal": "What is blocking the release?",
+    "lead": "Connect pipeline results, SBOMs, vulnerabilities and tests to the target version. Inspect the decision before deployment.",
+    "actors": "Release manager, security operator and pipeline identity.",
+    "rule": "Each rule returns pass, warn or fail. The worst result wins. In warn mode a failure becomes a warning. The pipeline requests the actual decision before deployment.",
+    "example": "A critical vulnerability with a fix available stops the production release when the relevant rule is blocking.",
+    "steps": [
+      "In Releases locate the version, application and target.",
+      "Review the gate preview and open the reason for the failed rule.",
+      "After the fix, submit fresh results and have the pipeline query the gate."
+    ],
+    "result": "Check the outcome, version and new decision identifier in history.",
+    "issue": "For unexpected results check environment mode, scanned version and valid overrides. A preview does not authorise deployment."
+  },
+  "risk": {
+    "name": "Risks and incidents",
+    "goal": "From incident to risk treatment",
+    "lead": "Reconstruct events, identify affected applications and assign treatment to the right owner.",
+    "actors": "Incident manager, risk manager and application owner.",
+    "rule": "Assessment uses the configured likelihood and impact scales. Incident classification and risk treatment remain separate decisions.",
+    "example": "After a checkout outage, document the disruption and assess recurrence during the next peak.",
+    "steps": [
+      "Record the incident, times, services and applications affected.",
+      "Assess impact and likelihood in the organisation’s risk matrix.",
+      "Identify an owner, treatment and review date."
+    ],
+    "result": "Locate the risk in the register and verify the owner’s next action.",
+    "issue": "For unexpected classifications inspect configured thresholds and test a threshold before changing it."
+  },
+  "grc": {
+    "name": "Compliance and audit",
+    "goal": "How do you demonstrate control effectiveness?",
+    "lead": "Link requirements, controls and evidence from daily work. Auditors can inspect proof in their workspace.",
+    "actors": "Control owner, compliance officer and auditor.",
+    "rule": "Initial catalogues need review. Evidence informs control evaluation. Requirement coverage does not certify organisational compliance.",
+    "example": "For a release control, inspect a sampled change certificate and its acceptance evidence.",
+    "steps": [
+      "In Compliance select a reference and locate its controls.",
+      "Open a control and follow the evidence back to its source.",
+      "Check the sample in the auditor workspace and request missing evidence."
+    ],
+    "result": "Confirm that evidence, period and application match the sample.",
+    "issue": "If proof is missing, check the control scope, source and read permissions."
+  },
+  "architecture": {
+    "name": "Enterprise architecture",
+    "goal": "Who depends on this application?",
+    "lead": "Explore capabilities, applications and services. Compare a variant with the catalogue before changing dependencies.",
+    "actors": "Enterprise architect, application owner and engineering team.",
+    "rule": "The map follows catalogue links. Variants let you compare a proposed design with the recorded landscape.",
+    "example": "Before replacing a payments service, identify calling applications and affected teams.",
+    "steps": [
+      "Open the application in the catalogue and check ownership and services.",
+      "Follow incoming and outgoing dependencies on the map.",
+      "Generate a C4 diagram and compare the variant with the catalogue."
+    ],
+    "result": "Confirm that consumers are visible and link directions are correct.",
+    "issue": "An incomplete map may reflect missing relationships. Check the service record first."
+  },
+  "knowledge": {
+    "name": "Documents and knowledge",
+    "goal": "Which version did the team read?",
+    "lead": "Draft privately, request a review and collect reading confirmations on the published page.",
+    "actors": "Author, reviewer, approver and readers.",
+    "rule": "A private draft is visible to the author. Sharing follows space permissions. Reading confirmation is separate from document approval.",
+    "example": "Publish the recovery procedure and check who has read it before the drill.",
+    "steps": [
+      "In Documents start a private draft and select a template.",
+      "Check the destination space and share the page after the required review.",
+      "Request reading confirmations and reopen the page to inspect them."
+    ],
+    "result": "Compare versions and identify outstanding confirmations.",
+    "issue": "If someone cannot find the page, verify sharing and access to the space."
+  },
+  "change": {
+    "name": "Change management",
+    "goal": "What did the change approval cover?",
+    "lead": "Compare authorised scope with deployed versions. Keep revision history as plans change.",
+    "actors": "Change manager, CAB and release manager.",
+    "rule": "Changes to scope, window, risk, instructions or rollback require a new decision. The old signature remains in history and loses validity for the gate.",
+    "example": "A change covers portal 3.10 and engine 7.6. Switching to 7.7 changes the authorised scope.",
+    "steps": [
+      "Open the change and verify applications, services, versions and environments in scope.",
+      "Compare the revision with the plan. If scope changes, return to preparation and request a new decision.",
+      "After deployment compare actual releases with authorised releases."
+    ],
+    "result": "Check history for the signed revision and deployed version.",
+    "issue": "If a signature is visible but the gate blocks, look for a pending review and check version and environment."
+  },
+  "continuity": {
+    "name": "Business continuity",
+    "goal": "Can one service delay recovery?",
+    "lead": "Compare recovery targets with commitments across applications, dependencies and suppliers.",
+    "actors": "Continuity lead, application owner and risk manager.",
+    "rule": "The BIA sets business needs. The graph exposes dependencies with incompatible recovery times. Review intervals are configurable.",
+    "example": "Online banking must recover in one hour but relies on a service requiring 24 hours.",
+    "steps": [
+      "Open Continuity under Architecture and find a function without a BIA.",
+      "Record impact over time and compare targets with application commitments.",
+      "Trace mismatches across dependencies and plan a recovery test."
+    ],
+    "result": "Compare measured test times with the business target.",
+    "issue": "If the tab is missing, check module activation and continuity setup."
+  },
+  "ai": {
+    "name": "AI assistant",
+    "goal": "Find the sources behind an answer",
+    "lead": "Query the data you can access, compare items and review proposed edits before confirming.",
+    "actors": "Enabled user, administrator and AI budget owner.",
+    "rule": "AI is optional. Reads follow user permissions. Calls are recorded and subject to budget. Proposed changes need confirmation.",
+    "example": "Compare two similar requests before a meeting and verify the sources in the summary.",
+    "steps": [
+      "Ask the assistant from an item, or select up to eight items and start a discussion.",
+      "Ask it to compare costs and deadlines and open the links in the reply.",
+      "Compare suggestions with sources and confirm only intended edits."
+    ],
+    "result": "Reopen the item and inspect changed fields.",
+    "issue": "If the assistant is unavailable, check activation, provider and remaining budget with an administrator."
+  },
+  "platform": {
+    "name": "Platform and access",
+    "goal": "Who can see and edit data?",
+    "lead": "Configure roles, modules and processes per organisation. Review sensitive changes and reconstruct decisions from the log.",
+    "actors": "Organisation administrator, configuration owner and second signatory.",
+    "rule": "The server checks permissions. Administrative intervention beyond ordinary rights requires a reason and a record. Opening another person’s confidential request is logged without asking for a reason.",
+    "example": "A new colleague needs to submit requests from the portal without managing processes.",
+    "steps": [
+      "In Settings check the organisation and active modules.",
+      "In People inspect membership and roles. Use simulation to inspect the portal.",
+      "Exit simulation and check changes in the configuration log."
+    ],
+    "result": "Verify expected actions and confirm that the original profile is active again.",
+    "issue": "If menus differ, check the current organisation, role, group and access expiry."
+  }
+}

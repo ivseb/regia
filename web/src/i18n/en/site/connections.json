@@ -1,0 +1,50 @@
+{
+  "title": "Connect the tools you already use",
+  "lead": "Start with the data you need in Regia. Each connection links to its technical guide in Italian, with the data flow, permissions and setup steps.",
+  "groups": ["Access and initial data", "From repository to release", "Operations and automation"],
+  "identity": [
+    "Entra ID, Okta and Kanidm",
+    "Let your OIDC provider handle sign-in and group membership. Define what each group can do in Regia."
+  ],
+  "accounts": [
+    "SCIM 2.0",
+    "Provision and suspend users from your identity provider. Synchronise groups to keep access up to date."
+  ],
+  "import": [
+    "Jira, YouTrack and CSV",
+    "Bring an existing project into Regia from an export. Optional API access uses the user’s token in read-only mode."
+  ],
+  "github": [
+    "GitHub and Enterprise Server",
+    "Map repositories to applications. Review releases, check results and deployments without changing your pipeline."
+  ],
+  "gitlab": ["GitLab", "Connect projects, pipelines, jobs and environments from GitLab.com or your own instance."],
+  "gitea": [
+    "Gitea and Forgejo",
+    "Collect commit statuses and release attachments even from a repository on your local network."
+  ],
+  "renovate": [
+    "Renovate",
+    "Apply dependency policies to the service configuration and see which pull requests need attention. The team decides what to merge."
+  ],
+  "junit": [
+    "JUnit XML",
+    "Send test results from your pipeline. Include the change number to use the results in release certification and the gate."
+  ],
+  "gate": [
+    "Release gate",
+    "Before deployment, ask Regia whether a version can proceed. Review the sample request and the reasons for a blocked release."
+  ],
+  "snow": [
+    "ServiceNow",
+    "Read incidents and changes for CMDB services to inform DORA metrics and the gate. The original records stay in ServiceNow."
+  ],
+  "events": [
+    "Webhooks",
+    "Notify other systems when a request moves to a new stage. Receive connector events to trigger an earlier sync."
+  ],
+  "custom": [
+    "Integration API",
+    "Choose an operation, check authentication and download the OpenAPI contract for your client."
+  ]
+}

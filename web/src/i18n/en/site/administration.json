@@ -1,0 +1,27 @@
+{
+  "title": "From first login to a recovery drill",
+  "setup": [
+    "Prepare initial access",
+    "Start the first instance with a new data directory. On an existing instance use Manage organisations with an authorised account.",
+    "Check identifier, language and currency before confirming. The organisation identifier is permanent.",
+    "Invite a pilot user. Verify that the email arrives and that the user can sign in as intended."
+  ],
+  "roles": [
+    "Verify a person’s scope",
+    "Open Settings, Organisation and People. Review direct roles, groups and units.",
+    "Check where permissions apply and when they expire. For a department assignment select that specific department.",
+    "Simulate the portal, verify available actions and return to the original profile. Repeat with a pilot user."
+  ],
+  "process": [
+    "Test rules before rollout",
+    "Open the getting started page in Settings. Select a working model and check who covers each required role.",
+    "Test signatures for different amounts with the configuration check. The summary identifies missing roles without creating live requests.",
+    "Repeat in a test environment with the required fields of your custom process. Check the log after confirmation."
+  ],
+  "recovery": [
+    "Verify service continuity",
+    "Locate a recent archive and check that recovery keys are available. Run a restore drill in a separate location.",
+    "Check regia doctor, the /readyz response and a sample attachment. Record timing and missing data.",
+    "If /healthz responds but /readyz returns 503, check database connectivity and pool saturation before restarting the service."
+  ]
+}

@@ -256,7 +256,11 @@ func responses(g *schemaGen, r route, op *operation, problem map[string]any, rep
 	}
 	errors := errorCodes(r.pattern, op)
 	for _, code := range errors {
-		out[fmt.Sprint(code)] = problemResponse(http.StatusText(code), problem, g, op)
+		body := problem
+		if variants := op.problemBodies[code]; len(variants) > 0 {
+			body = union(g, variants)
+		}
+		out[fmt.Sprint(code)] = problemResponse(http.StatusText(code), body, g, op)
 	}
 	out["default"] = problemResponse("Errore", problem, g, op)
 	return out
