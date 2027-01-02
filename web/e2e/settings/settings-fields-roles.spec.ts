@@ -73,6 +73,8 @@ test("elenco dei processi: avviso e link alla migrazione delle richieste rimaste
   page,
 }) => {
   await login(page, "admin");
+  // Le modifiche delle altre prove fanno rileggere la pagina di continuo: senza, il caricamento ha una fine.
+  await page.route("**/api/v1/events", (route) => route.fulfill({ status: 204 }));
   // Una versione precedente con 12 richieste: si simula nella risposta, senza toccare i dati condivisi.
   await page.route("**/api/v1/processes", async (route) => {
     const r = await route.fetch();
