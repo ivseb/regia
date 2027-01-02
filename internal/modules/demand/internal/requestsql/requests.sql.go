@@ -215,10 +215,18 @@ select e.id, e.body_text, e.start_at, e.due_at, d.estimate_low_cents, d.estimate
        d.is_mandatory, d.regulatory_deadline, d.desired_date, d.currency, d.score,
        (select count(*) from request_questions q where q.tenant_id = e.tenant_id and q.element_id = e.id and q.answer is null)::int as open_questions,
        coalesce(d.estimate_verified_at is not null and d.estimate_verified_low_cents is not distinct from d.estimate_low_cents
-        and d.estimate_verified_high_cents is not distinct from d.estimate_high_cents, false)::boolean as estimate_verified
+        and d.estimate_verified_high_cents is not distinct from d.estimate_high_cents, false)::boolean as estimate_verified,
+       coalesce(m.decided, false)::boolean as decided, coalesce(m.cents, 0)::bigint as decided_cents
 from elements e
 left join ext_demand d on d.tenant_id = e.tenant_id and d.element_id = e.id
 left join org_units u on u.tenant_id = d.tenant_id and u.id = d.requesting_unit_id
+left join lateral (
+  select true as decided, sum(budget_line_effective(l.id, l.amount_cents))
+      + coalesce((select sum(p.amount_cents) from open_budget_promises p where p.element_id = e.id), 0) as cents
+  from budgets b left join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
+  where b.tenant_id = e.tenant_id and b.element_id = e.id and b.status = 'approved' and b.kind <> 'forecast'
+  group by b.tenant_id
+) m on true
 where e.id = any($1::uuid[])
 `
 
@@ -239,8 +247,11 @@ type ListFactsRow struct {
 	Score              *float64
 	OpenQuestions      int32
 	EstimateVerified   bool
+	Decided            bool
+	DecidedCents       int64
 }
 
+// Gli stessi soldi di ApprovedBudget: il budget approvato con gli anni promessi.
 func (q *Queries) ListFacts(ctx context.Context, ids []string) ([]ListFactsRow, error) {
 	rows, err := q.db.Query(ctx, ListFacts, ids)
 	if err != nil {
@@ -267,6 +278,8 @@ func (q *Queries) ListFacts(ctx context.Context, ids []string) ([]ListFactsRow, 
 			&i.Score,
 			&i.OpenQuestions,
 			&i.EstimateVerified,
+			&i.Decided,
+			&i.DecidedCents,
 		); err != nil {
 			return nil, err
 		}

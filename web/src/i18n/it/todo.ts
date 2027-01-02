@@ -158,7 +158,7 @@ export default {
   "todo.decision.inBudgetNo": "Entra nel budget dell'anno: no ({cum} su {budget})",
   "todo.decision.inBudgetNoZero": "Entra nel budget dell'anno: no, il budget disponibile è esaurito",
   "todo.decision.amountBudget": "Budget da approvare {amount}",
-  "todo.decision.amountEstimate": "Stima {amount}",
+  "todo.decision.amount": "Importo {amount}",
   "todo.decision.whyRank": "Perché: punteggio e posizione in graduatoria",
   "todo.decision.scoreExplained": "Punteggio {score}: lo calcola la scorecard dalle risposte della valutazione.",
   "todo.decision.positionExplained": "Posizione {pos} di {total} nella graduatoria delle richieste.",

@@ -62,7 +62,7 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	eng.DescribeFacts(TypeKey,
 		engine.FactInfo{Key: "estimate_min", Name: "Stima minima (euro)", Kind: "number", Example: "40000"},
 		engine.FactInfo{Key: "estimate_max", Name: "Stima massima (euro)", Kind: "number", Example: "120000"},
-		engine.FactInfo{Key: "amount", Name: "Importo per le soglie (stima massima)", Kind: "number", Example: "120000"},
+		engine.FactInfo{Key: "amount", Name: "Importo per le soglie (budget approvato, o stima massima)", Kind: "number", Example: "120000"},
 		engine.FactInfo{Key: "person_days", Name: "Giornate stimate", Kind: "number", Example: "60"},
 		engine.FactInfo{Key: "driver", Name: "Motivazione principale", Kind: "text", Live: driverFactValues},
 		engine.FactInfo{Key: "unit", Name: "Unità richiedente", Kind: "text"},
@@ -102,7 +102,11 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return approval.Facts{}, err
 		}
-		return approval.Facts{AmountCents: row.EstimateHighCents, Driver: sqlval.Deref(row.Driver)}, nil
+		amount, err := ApprovedBudget(ctx, tx, el.ID)
+		if err != nil || amount == nil {
+			amount = row.EstimateHighCents
+		}
+		return approval.Facts{AmountCents: amount, Driver: sqlval.Deref(row.Driver)}, err
 	})
 	return s
 }
@@ -146,7 +150,10 @@ func loadDemandFacts(ctx context.Context, tx pgx.Tx, ids []string, byID map[stri
 		}
 		f.Set("estimate_min", euros(row.EstimateLowCents))
 		f.Set("estimate_max", euros(row.EstimateHighCents))
-		f.Set("amount", euros(row.EstimateHighCents))
+		// Quando i soldi sono decisi contano quelli: la stima serve finché nessuno ha deciso.
+		if f.Set("amount", euros(row.EstimateHighCents)); row.Decided {
+			f.Set("amount", euros(&row.DecidedCents))
+		}
 		f.Set("person_days", row.EstimateEffortDays)
 		if row.Driver != nil {
 			f.Set("driver", drivers.Words(*row.Driver)...)

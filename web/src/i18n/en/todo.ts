@@ -152,7 +152,7 @@ export default {
   "todo.decision.inBudgetNo": "Fits in this year's budget: no ({cum} of {budget})",
   "todo.decision.inBudgetNoZero": "Fits in this year's budget: no, the available budget is used up",
   "todo.decision.amountBudget": "Budget to approve {amount}",
-  "todo.decision.amountEstimate": "Estimate {amount}",
+  "todo.decision.amount": "Amount {amount}",
   "todo.decision.whyRank": "Why: score and ranking position",
   "todo.decision.scoreExplained": "Score {score}: the scorecard computes it from the assessment answers.",
   "todo.decision.positionExplained": "Position {pos} of {total} in the requests ranking.",

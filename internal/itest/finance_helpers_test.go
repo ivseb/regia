@@ -304,14 +304,19 @@ func (e *budgetEnv) stepsWithoutDecisions(req map[string]any, versione string) {
 // requestPolicy riscrive l'approvazione della richiesta con un'unica regola per tutti, con i passi indicati.
 func (e *budgetEnv) requestPolicy(passi ...map[string]any) {
 	e.t.Helper()
+	e.requestRules(map[string]any{"when": map[string]any{}, "steps": passi})
+}
+
+// requestRules sostituisce le regole dell'approvazione della richiesta.
+func (e *budgetEnv) requestRules(rules ...map[string]any) {
+	e.t.Helper()
 	items := e.admin.do("GET", "/api/v1/approval-policies?process=demand_standard", nil, http.StatusOK)["items"].([]any)
 	if len(items) != 1 {
 		e.t.Fatalf("politica dell'approvazione della richiesta: %v", items)
 	}
 	url := "/api/v1/approval-policies/" + items[0].(map[string]any)["id"].(string)
 	det := e.admin.do("GET", url, nil, http.StatusOK)
-	rule := map[string]any{"when": map[string]any{}, "steps": passi}
-	e.admin.do("PUT", url, map[string]any{"version": det["version"], "rules": map[string]any{"outcomes": det["rules"].(map[string]any)["outcomes"], "rules": []any{rule}}}, http.StatusOK)
+	e.admin.do("PUT", url, map[string]any{"version": det["version"], "rules": map[string]any{"outcomes": det["rules"].(map[string]any)["outcomes"], "rules": rules}}, http.StatusOK)
 }
 
 // decideCommittee approva il passo ancora in attesa della richiesta (il comitato), d'ufficio come amministratore.

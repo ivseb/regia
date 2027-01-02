@@ -112,7 +112,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
         {d.on_behalf_of && <Chip tone="flag">{t("substitutes.decide.onBehalf", { name: d.on_behalf_of })}</Chip>}
         {d.by_admin && <Chip tone="flag">{t("separation.dafare")}</Chip>}
         {/* Un cancello di fase non ha importo: niente «Importo 0 €». */}
-        {/* L'importo detto per nome: il budget da approvare non è la stima della richiesta. */}
+        {/* L'importo detto per nome: il budget da approvare non è quello della richiesta, che vale la stima finché non ha un budget. */}
         {d.amount_cents != null && d.amount_cents > 0 && !campaign && (
           <Chip>
             {t(
@@ -120,7 +120,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
                 ? "todo.decision.amountBudget"
                 : d.approval_subject === "budget_transfer"
                   ? "separation.transfer.importo"
-                  : "todo.decision.amountEstimate",
+                  : "todo.decision.amount",
               { amount: euro(d.amount_cents) },
             )}
           </Chip>
